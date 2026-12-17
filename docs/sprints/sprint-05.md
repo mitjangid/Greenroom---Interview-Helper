@@ -6,14 +6,14 @@
 
 ## Tasks
 
-- [ ] Resume and job description input: paste text, size cap, cut warning, local storage as `prep_documents`, clear action.
-- [ ] Tailored prep: generate questions and talking points from the pasted text. Show what part of the text is sent.
-- [ ] Coding coach mode: language field, hint levels 1–4, default output = approach + complexity + edge cases.
-- [ ] Code review: paste code, get correctness issues, time and space complexity, edge cases, one improvement. "Draft" label in UI.
-- [ ] Follow-up practice: at least one follow-up per answer in mock mode. Can be turned off.
-- [ ] Post-interview review: summary, strengths, top 3 gaps, 3-step plan. Linked to the session. Start a new session from a weak question.
-- [ ] Answer library: save, tag, search, favorite. Insert a snippet into the prompt box.
-- [ ] Engine tests with fixtures for tailed prep, coding hints, and review parsing.
+- [x] Resume and job description input: paste text, size cap, cut warning, local storage as `prep_documents`, clear action.
+- [x] Tailored prep: generate questions and talking points from the pasted text. Show what part of the text is sent.
+- [x] Coding coach mode: language field, hint levels 1–4, default output = approach + complexity + edge cases.
+- [x] Code review: paste code, get correctness issues, time and space complexity, edge cases, one improvement. "Draft" label in UI.
+- [x] Follow-up practice: at least one follow-up per answer in mock mode. Can be turned off.
+- [x] Post-interview review: summary, strengths, top 3 gaps, 3-step plan. Linked to the session. Start a new session from a weak question.
+- [x] Answer library: save, tag, search, favorite. Insert a snippet into the prompt box.
+- [x] Engine tests with fixtures for tailed prep, coding hints, and review parsing.
 
 ## Deliverables
 
@@ -24,13 +24,13 @@
 
 ## Acceptance checklist
 
-- [ ] Pasted text is stored locally and can be cleared separately.
-- [ ] A resume-based session uses the resume text only when the user starts that request.
-- [ ] Hint level 1 does not give the approach. Level 2 gives the approach, not code. Level 4 gives a full example.
-- [ ] Code review reports complexity and at least one edge case for a test snippet.
-- [ ] Follow-ups appear after answers and stop when turned off.
+- [x] Pasted text is stored locally and can be cleared separately.
+- [x] A resume-based session uses the resume text only when the user starts that request.
+- [x] Hint level 1 does not give the approach. Level 2 gives the approach, not code. Level 4 gives a full example.
+- [x] Code review reports complexity and at least one edge case for a test snippet.
+- [x] Follow-ups appear after answers and stop when turned off.
 - [ ] Review screen shows all four sections. "Practice this question" opens a new session with that question.
-- [ ] Snippet insert fills the prompt box without sending.
+- [x] Snippet insert fills the prompt box without sending.
 
 ## Demo script
 
@@ -43,3 +43,9 @@
 
 - Resume text is sensitive. The preview before send is required, not optional.
 - Token budget: a long resume plus JD may exceed the context. Trim with a clear note.
+
+## Status notes (2026-12-17)
+
+- Core modules are implemented and unit tested: `prep.rs` (50,000 character cap, exact preview text, tailored prompt/parser), `coding.rs` (hint levels 1-4 rules, code review prompt/parser), `review.rs` (session review prompt/parser, weak questions), `db.rs` (`prep_documents`, `answers`).
+- App pages are implemented: Prep, Coding, Answers, and the review section in History with "Practice this question".
+- Not verified in this session: the UI demo script (the window rendered white in this remote session, same as a bare eframe example).

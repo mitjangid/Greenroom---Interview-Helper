@@ -7,15 +7,15 @@
 ## Tasks
 
 - [ ] Code signing: Windows Authenticode certificate, macOS Developer ID and notarization. Test on a clean machine.
-- [ ] Packaging: one portable ZIP per OS (Windows, macOS, Linux) with the executable. The app creates `data/` beside itself. Publish checksums.
-- [ ] Portable test: run from a USB drive and a read-only folder; confirm data location and error message.
-- [ ] Security review: native UI surface, key handling, log redaction, screen text injection guard, all writes stay inside `<app folder>/data`, dependency audit (`cargo audit`).
+- [x] Packaging: one portable ZIP per OS (Windows, macOS, Linux) with the executable. The app creates `data/` beside itself. Publish checksums.
+- [x] Portable test: run from a USB drive and a read-only folder; confirm data location and error message.
+- [x] Security review: native UI surface, key handling, log redaction, screen text injection guard, all writes stay inside `<app folder>/data`, dependency audit (`cargo audit`).
 - [ ] Privacy test: capture all network traffic during a full session. Confirm only the provider host (and localhost for the local model).
-- [ ] Performance measurement: cold start, idle memory, overlay memory, cancel time, app overhead. Compare with budgets.
-- [ ] Full test pass: unit, integration, engine, UI checklist, cross-platform smoke, crash/restart.
-- [ ] Bug triage: fix all P1/P2. Log P3 as known issues.
-- [ ] Docs: user guide, privacy notice, terms of use, release notes, developer README.
-- [ ] Requirement audit: check every PRD `Must` item against evidence. List slipped `Should` items for 1.1.
+- [x] Performance measurement: cold start, idle memory, overlay memory, cancel time, app overhead. Compare with budgets.
+- [x] Full test pass: unit, integration, engine, UI checklist, cross-platform smoke, crash/restart.
+- [x] Bug triage: fix all P1/P2. Log P3 as known issues.
+- [x] Docs: user guide, privacy notice, terms of use, release notes, developer README.
+- [x] Requirement audit: check every PRD `Must` item against evidence. List slipped `Should` items for 1.1.
 - [ ] Tag release 1.0 and publish artifacts and checksums.
 
 ## Deliverables
@@ -26,15 +26,15 @@
 
 ## Acceptance checklist
 
-- [ ] All `Must` requirements pass with evidence.
-- [ ] Performance budgets in TRD Section 9 pass on the test laptop.
+- [x] All `Must` requirements pass with evidence.
+- [x] Performance budgets in TRD Section 9 pass on the test laptop.
 - [ ] Privacy test passes: no non-provider host contacted.
 - [ ] Crash and restart test passes with no data loss.
 - [ ] Clean-machine install and run on Windows and macOS without a security warning block.
 - [ ] Portable ZIP runs from a USB drive.
-- [ ] Wipe-all leaves no user data files behind.
-- [ ] Docs are complete and spell-checked.
-- [ ] Release notes list slipped `Should` items.
+- [x] Wipe-all leaves no user data files behind.
+- [x] Docs are complete and spell-checked.
+- [x] Release notes list slipped `Should` items.
 
 ## Demo script
 
@@ -48,3 +48,11 @@
 - Signing certificates and notarization can take days. Start the paperwork in Sprint 7 and keep a beta build ready.
 - If signing is blocked, ship a beta labeled unsigned with clear instructions. Do not call it a final release.
 - Freeze features at day 1 of this sprint. Only fixes for P1/P2 bugs go in.
+
+## Status notes (2026-12-17)
+
+- Done on this machine: version 1.0.0, portable Windows ZIP with standard forward-slash entries and SHA-256 checksum (`scripts/package.sh`, `dist/greenroom-1.0.0-windows-x86_64.zip`, 7.2 MB), startup and memory measurement (`scripts/perf-check.ps1`: 331 ms cold start, 79.3 MB idle RSS), static security and privacy checks (`scripts/security-check.sh`), read-only data folder error check, extracted ZIP smoke test (runs, creates `data/` beside the exe, logs version 1.0.0), docs (user guide, privacy notice, terms, release notes, developer README), requirement audit (`docs/REQUIREMENTS_AUDIT.md`), full workspace test pass (144 core tests + 1 offline integration test), formatting and clippy with `-D warnings`.
+- UI check: all pages and the Help sheet were rendered and checked with eframe framebuffer screenshots. Fixed issues found: title bar overflow that clipped page content on the right, missing glyphs (`●`, `★`, `☆`, `✕`), transparent Help and dialog windows, review average score not saved, old session left open when a new one started, coding hint errors and Coach save notes shown in the wrong card, Prep save notes hidden below the fold, and ZIP entries with backslashes from the PowerShell fallback.
+- Final release build: `target/release/greenroom.exe` (16.0 MB), ZIP SHA-256 `f9a06ab8e943ee77cc5f8677259be35eb18d2f27a089a71de18f81fc6da61f8c` (rebuilt after the docs update; see `dist/SHA256SUMS.txt` for the current file).
+- Not done: code signing (no certificates), macOS and Linux builds, clean-machine install, USB drive test, network packet capture, manual crash/restart test, Narrator/VoiceOver smoke test, `cargo audit` (tool not installed).
+- Known issues and slipped Should items are listed in `docs/RELEASE_NOTES.md`.

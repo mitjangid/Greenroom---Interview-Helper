@@ -1,0 +1,9 @@
+[package]
+name = "greenroom-mock-ai"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Development-only local mock AI server for GreenRoom (not shipped in the app)"
+
+[dependencies]
+serde_json.workspace = true

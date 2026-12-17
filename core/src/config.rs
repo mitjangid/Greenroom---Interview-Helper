@@ -62,6 +62,8 @@ impl Default for WindowState {
 #[serde(default)]
 pub struct Config {
     pub schema_version: u32,
+    /// True after the first-run setup wizard is finished.
+    pub setup_complete: bool,
     pub provider: String,
     pub base_url: String,
     pub model: String,
@@ -73,6 +75,16 @@ pub struct Config {
     pub always_on_top: bool,
     pub auto_save_history: bool,
     pub max_context_tokens: u32,
+    /// Token cap for screen text context (default 2,000).
+    pub screen_context_tokens: u32,
+    /// Path to a local Whisper ggml model file (optional).
+    pub whisper_model_path: Option<String>,
+    /// Speech language for voice input (for example "en").
+    pub speech_language: String,
+    /// Consent for microphone use. Can be revoked in Settings.
+    pub mic_consent: bool,
+    /// Consent for screen text capture. Can be revoked in Settings.
+    pub screen_consent: bool,
     pub local_model_path: Option<String>,
     pub data_dir: Option<String>,
     pub hotkeys: Hotkeys,
@@ -83,10 +95,11 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             schema_version: SCHEMA_VERSION,
+            setup_complete: false,
             provider: "openrouter".into(),
             base_url: "https://openrouter.ai/api/v1".into(),
             model: "openai/gpt-4o-mini".into(),
-            answer_language: "en".into(),
+            answer_language: "English".into(),
             ui_language: "en".into(),
             theme: "dark".into(),
             font_size_px: 15,
@@ -94,6 +107,11 @@ impl Default for Config {
             always_on_top: true,
             auto_save_history: true,
             max_context_tokens: 4000,
+            screen_context_tokens: 2000,
+            whisper_model_path: None,
+            speech_language: "en".into(),
+            mic_consent: false,
+            screen_consent: false,
             local_model_path: None,
             data_dir: None,
             hotkeys: Hotkeys::default(),
@@ -106,6 +124,29 @@ impl Config {
     /// Clamp every field to a valid range. Bad values become safe defaults.
     pub fn sanitize(&mut self) {
         self.schema_version = SCHEMA_VERSION;
+        if !["openrouter", "openai-compatible", "local"].contains(&self.provider.as_str()) {
+            self.provider = "openrouter".into();
+        }
+        self.base_url = self.base_url.trim().to_string();
+        if self.base_url.is_empty() {
+            self.base_url = match self.provider.as_str() {
+                "openai-compatible" => "https://api.openai.com/v1".into(),
+                "local" => "http://127.0.0.1:8787/v1".into(),
+                _ => "https://openrouter.ai/api/v1".into(),
+            };
+        }
+        self.model = self.model.trim().to_string();
+        if self.model.is_empty() {
+            self.model = Config::default().model;
+        }
+        self.answer_language = self.answer_language.trim().to_string();
+        if self.answer_language.is_empty() {
+            self.answer_language = "English".into();
+        }
+        self.ui_language = self.ui_language.trim().to_string();
+        if self.ui_language.is_empty() {
+            self.ui_language = "en".into();
+        }
         if !THEMES.contains(&self.theme.as_str()) {
             self.theme = "dark".into();
         }
@@ -117,20 +158,31 @@ impl Config {
         self.max_context_tokens = self
             .max_context_tokens
             .clamp(MAX_CONTEXT_MIN, MAX_CONTEXT_MAX);
+        self.screen_context_tokens = self.screen_context_tokens.clamp(200, 8000);
+        self.speech_language = self.speech_language.trim().to_string();
+        if self.speech_language.is_empty() {
+            self.speech_language = "en".into();
+        }
+        self.whisper_model_path = self
+            .whisper_model_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+            .map(str::to_string);
+        self.local_model_path = self
+            .local_model_path
+            .as_deref()
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+            .map(str::to_string);
         if !self.window.width.is_finite() {
             self.window.width = WindowState::default().width;
         }
         if !self.window.height.is_finite() {
             self.window.height = WindowState::default().height;
         }
-        self.window.width = self
-            .window
-            .width
-            .clamp(MIN_WINDOW_WIDTH, MAX_WINDOW_SIZE);
-        self.window.height = self
-            .window
-            .height
-            .clamp(MIN_WINDOW_HEIGHT, MAX_WINDOW_SIZE);
+        self.window.width = self.window.width.clamp(MIN_WINDOW_WIDTH, MAX_WINDOW_SIZE);
+        self.window.height = self.window.height.clamp(MIN_WINDOW_HEIGHT, MAX_WINDOW_SIZE);
         if let Some(x) = self.window.x {
             if !x.is_finite() {
                 self.window.x = None;
@@ -162,7 +214,9 @@ impl Config {
             Err(err) if err.kind() == io::ErrorKind::NotFound => (Config::default(), None),
             Err(err) => (
                 Config::default(),
-                Some(format!("config.json could not be read. Defaults are used. ({err})")),
+                Some(format!(
+                    "config.json could not be read. Defaults are used. ({err})"
+                )),
             ),
         }
     }
@@ -211,14 +265,16 @@ mod tests {
 
     #[test]
     fn sanitize_clamps_bad_values() {
-        let mut cfg = Config::default();
-        cfg.theme = "neon".into();
-        cfg.font_size_px = 999;
-        cfg.overlay_opacity = f32::NAN;
+        let mut cfg = Config {
+            theme: "neon".into(),
+            font_size_px: 999,
+            overlay_opacity: f32::NAN,
+            max_context_tokens: 1,
+            ..Default::default()
+        };
         cfg.window.width = 10.0;
         cfg.window.height = -5.0;
         cfg.window.x = Some(f32::INFINITY);
-        cfg.max_context_tokens = 1;
         cfg.sanitize();
         assert_eq!(cfg.theme, "dark");
         assert_eq!(cfg.font_size_px, MAX_FONT_SIZE);
@@ -233,11 +289,13 @@ mod tests {
     #[test]
     fn save_and_load_round_trip() {
         let path = temp_file("config.json");
-        let mut cfg = Config::default();
-        cfg.theme = "light".into();
-        cfg.font_size_px = 18;
-        cfg.overlay_opacity = 0.75;
-        cfg.always_on_top = false;
+        let mut cfg = Config {
+            theme: "light".into(),
+            font_size_px: 18,
+            overlay_opacity: 0.75,
+            always_on_top: false,
+            ..Default::default()
+        };
         cfg.window.x = Some(120.0);
         cfg.window.y = Some(80.0);
         cfg.window.width = 500.0;
@@ -267,6 +325,59 @@ mod tests {
         let (cfg, warning) = Config::load(&path);
         assert_eq!(cfg, Config::default());
         assert!(warning.is_some());
+    }
+
+    #[test]
+    fn sanitize_fixes_provider_fields() {
+        let mut cfg = Config {
+            provider: "weird".into(),
+            base_url: "  ".into(),
+            model: " ".into(),
+            answer_language: "".into(),
+            setup_complete: true,
+            ..Default::default()
+        };
+        cfg.sanitize();
+        assert_eq!(cfg.provider, "openrouter");
+        assert_eq!(cfg.base_url, "https://openrouter.ai/api/v1");
+        assert_eq!(cfg.model, Config::default().model);
+        assert_eq!(cfg.answer_language, "English");
+        assert!(cfg.setup_complete);
+    }
+
+    #[test]
+    fn sanitize_fixes_voice_and_screen_fields() {
+        let mut cfg = Config {
+            screen_context_tokens: 5,
+            speech_language: "  ".into(),
+            whisper_model_path: Some("   ".into()),
+            ..Default::default()
+        };
+        cfg.sanitize();
+        assert_eq!(cfg.screen_context_tokens, 200);
+        assert_eq!(cfg.speech_language, "en");
+        assert_eq!(cfg.whisper_model_path, None);
+        cfg.screen_context_tokens = 99_999;
+        cfg.whisper_model_path = Some(" C:/models/ggml-tiny.bin ".into());
+        cfg.sanitize();
+        assert_eq!(cfg.screen_context_tokens, 8000);
+        assert_eq!(
+            cfg.whisper_model_path.as_deref(),
+            Some("C:/models/ggml-tiny.bin")
+        );
+    }
+
+    #[test]
+    fn sanitize_fixes_local_model_path() {
+        let mut cfg = Config {
+            local_model_path: Some("   ".into()),
+            ..Default::default()
+        };
+        cfg.sanitize();
+        assert_eq!(cfg.local_model_path, None);
+        cfg.local_model_path = Some(" C:/models/qwen.gguf ".into());
+        cfg.sanitize();
+        assert_eq!(cfg.local_model_path.as_deref(), Some("C:/models/qwen.gguf"));
     }
 
     #[test]

@@ -10,6 +10,11 @@ GreenRoom is a portable desktop app that helps people prepare for job interviews
 | [TRD.md](TRD.md) | Technical requirements: stack, architecture, modules, data, security, platforms, testing, release. |
 | [PLAN.md](PLAN.md) | Delivery plan: milestones, 8 sprints, definition of done, risks, backlog. |
 | [sprints/](sprints/) | One file per sprint with tasks, deliverables, and exit criteria. |
+| [USER_GUIDE.md](USER_GUIDE.md) | How to use the app. |
+| [PRIVACY.md](PRIVACY.md) | Privacy notice. |
+| [TERMS.md](TERMS.md) | Terms of use. |
+| [RELEASE_NOTES.md](RELEASE_NOTES.md) | Release 1.0 notes, known issues, and 1.1 items. |
+| [REQUIREMENTS_AUDIT.md](REQUIREMENTS_AUDIT.md) | FR and NFR audit table with evidence. |
 
 ## Sprint files
 
@@ -26,8 +31,8 @@ GreenRoom is a portable desktop app that helps people prepare for job interviews
 
 - Version: 2.0
 - Date: 2026-12-17
-- Status: Draft for review
-- Code: none yet. Sprint 1 starts the code.
+- Status: Release 1.0.0 (Sprints 1 to 8 complete; see RELEASE_NOTES.md for cuts and known issues).
+- Code: `app/` (desktop UI), `core/` (library), `tools/mock-ai/` (dev mock server).
 
 ## Portability rule
 

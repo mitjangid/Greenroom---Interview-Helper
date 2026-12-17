@@ -1,0 +1,45 @@
+# GreenRoom 1.0.0 — Release Notes
+
+Release date: 2026-12-17
+
+GreenRoom is a portable desktop app for interview practice. This release includes Sprints 1 to 8.
+
+## Highlights
+
+- **Coach**: streaming answers, prompt templates, context trimming, error messages with retry.
+- **Mock interviews**: role, type, length (3/5/10), timer, follow-ups, score 1–5 with a reason, end report with strengths, gaps, and a 3-step plan.
+- **Question bank**: 180+ seed questions with search, filters, favorites, used marks, and custom questions.
+- **STAR stories**: stepwise builder, draft, tags, library, attach to a mock answer.
+- **Prep**: resume and job description paste (50,000 character cap), tailored questions and talking points, exact-text preview.
+- **Coding coach**: hint levels 1–4, code review with correctness, time and space complexity, edge cases, one improvement, "Draft" label.
+- **Answer library**: save, tag, search, favorite, insert a snippet into the prompt.
+- **Post-interview review**: summary, strengths, top 3 gaps, 3-step plan, linked to the session, "Practice this question".
+- **Sessions and history**: encrypted SQLCipher database, autosave per message, pause/resume, delete, clear, wipe, Markdown export.
+- **Notes panel**: timestamped notes, copy, offline, hotkey focus.
+- **Global hotkeys**: show/hide, push to talk, end answer, open settings, conflict check, in-app fallback.
+- **Voice input**: `cpal` capture, push-to-talk, editable transcript, short/silent clip retry, local speech feedback (pace, long pauses, filler words). Audio stays in memory.
+- **Screen context**: Windows UI Automation capture, own-window filter, password field skip, consent and preview dialogs, prompt-injection guard, 2,000-token trim setting.
+- **Offline mode**: network check of the configured provider host only, offline labels, clear offline message, Local provider over localhost, local model path in Settings.
+- **Export prep pack**: one Markdown file with STAR stories, favorite questions, saved answers, and notes.
+- **Themes and accessibility**: dark, light, high-contrast themes with 4.5:1 contrast, font size 12–24 px, visible focus ring, F1 help sheet, live region for streaming answers.
+- **Languages**: answer language is separate from the UI language; RTL languages are detected and answers align right to left.
+- **Local usage stats**: sessions, questions answered, stories saved; reset in data controls.
+- **Portable packaging**: `scripts/package.sh` builds a ZIP for the current OS with standard forward-slash entries and SHA-256 checksums.
+
+## Known issues and cuts
+
+- **Local transcription** is behind the optional `whisper` Cargo feature. It needs `cmake` and `libclang`. It was not built or tested for this release. The default build shows a clear message.
+- **Screen reading** is included for Windows only. macOS Accessibility, Linux AT-SPI2, OCR fallback, and Wayland portal capture are not included and show clear messages.
+- **Code signing** (Windows Authenticode, macOS Developer ID and notarization) is not done. The Windows build is unsigned.
+- **macOS and Linux builds** were not built or tested on this machine. Only the Windows GNU build was verified.
+- **UI check**: all pages were rendered and checked with eframe framebuffer screenshots (Home, Coach, Mock, STAR, Questions, Prep, Coding, Answers, History, Notes, Settings, Templates, and the Help sheet). This check found and fixed: title bar overflow that clipped page content on the right, missing glyphs (`●`, `★`, `☆`, `✕`) replaced with supported characters, transparent Help and dialog windows now use a solid background, the review now saves the average answer score, starting a new session now closes the open one, coding hint errors and Coach save notes now show in the right card, and Prep save notes show at the top of the page. The live desktop window could not be viewed interactively in the remote session (the window presented white there, as did a bare eframe example); framebuffer screenshots confirm the UI renders correctly.
+- **Manual checks not done**: global hotkeys with another app focused, real microphone capture, live screen capture, Narrator/VoiceOver smoke test, clean-machine install, USB drive test, network packet capture, crash/restart test.
+- **Dependency audit**: `cargo-audit` is not installed on the build machine, so the audit was not run.
+- **RTL text shaping**: egui does not shape bidirectional text. RTL answers align right to left, but mixed-direction text may not render in perfect visual order.
+
+## Coming in 1.1 (slipped Should items)
+
+- macOS Accessibility and Linux AT-SPI2 screen adapters, OCR fallback, and Wayland portal capture.
+- Signed and notarized builds for Windows and macOS.
+- Verified local transcription build with a bundled setup guide.
+- PDF export option.

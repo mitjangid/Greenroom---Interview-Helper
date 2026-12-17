@@ -24,6 +24,8 @@ pub struct AppPaths {
     pub log_file: PathBuf,
     pub exports_dir: PathBuf,
     pub db_file: PathBuf,
+    pub secrets_file: PathBuf,
+    pub templates_file: PathBuf,
 }
 
 impl AppPaths {
@@ -34,6 +36,8 @@ impl AppPaths {
         let log_file = data_dir.join("logs").join("app.log");
         let exports_dir = data_dir.join("exports");
         let db_file = data_dir.join("greenroom.db");
+        let secrets_file = data_dir.join("secrets.enc");
+        let templates_file = data_dir.join("templates.json");
         Self {
             app_dir,
             data_dir,
@@ -41,6 +45,8 @@ impl AppPaths {
             log_file,
             exports_dir,
             db_file,
+            secrets_file,
+            templates_file,
         }
     }
 
@@ -80,17 +86,31 @@ mod tests {
         assert_eq!(paths.app_dir, app);
         assert_eq!(paths.data_dir, app.join("data"));
         assert_eq!(paths.config_file, app.join("data").join("config.json"));
-        assert_eq!(paths.log_file, app.join("data").join("logs").join("app.log"));
+        assert_eq!(
+            paths.log_file,
+            app.join("data").join("logs").join("app.log")
+        );
         assert_eq!(paths.exports_dir, app.join("data").join("exports"));
         assert_eq!(paths.db_file, app.join("data").join("greenroom.db"));
+        assert_eq!(paths.secrets_file, app.join("data").join("secrets.enc"));
+        assert_eq!(
+            paths.templates_file,
+            app.join("data").join("templates.json")
+        );
         for p in [
             &paths.data_dir,
             &paths.config_file,
             &paths.log_file,
             &paths.exports_dir,
             &paths.db_file,
+            &paths.secrets_file,
+            &paths.templates_file,
         ] {
-            assert!(p.starts_with(&app), "{} must stay in the app folder", p.display());
+            assert!(
+                p.starts_with(&app),
+                "{} must stay in the app folder",
+                p.display()
+            );
         }
     }
 

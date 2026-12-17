@@ -6,17 +6,19 @@
 
 **Walk into the room ready.** GreenRoom is a private, portable desktop coach for job interviews. Rehearse mock interviews, build STAR stories, sharpen coding answers, and keep calm notes in view — all on your own machine.
 
-[![Status](https://img.shields.io/badge/status-Sprint%201%20complete-22c55e?style=for-the-badge)](#status)
-[![Version](https://img.shields.io/badge/version-0.1.0-4f8cff?style=for-the-badge)](#status)
+[![Status](https://img.shields.io/badge/status-Release%201.0-22c55e?style=for-the-badge)](#status)
+[![Version](https://img.shields.io/badge/version-1.0.0-4f8cff?style=for-the-badge)](#status)
 [![Rust](https://img.shields.io/badge/Rust-1.100+-dea584?style=for-the-badge&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![UI](https://img.shields.io/badge/UI-eframe%20%2F%20egui-8b5cf6?style=for-the-badge)](#tech-stack)
 [![Privacy](https://img.shields.io/badge/telemetry-zero-0ea5e9?style=for-the-badge)](#privacy-first)
 [![Portable](https://img.shields.io/badge/portable-100%25-f59e0b?style=for-the-badge)](#100-portable)
 
+<a href="docs/USER_GUIDE.md">📘 User Guide</a> ·
 <a href="docs/PRD.md">📄 PRD</a> ·
 <a href="docs/TRD.md">🛠️ TRD</a> ·
 <a href="docs/PLAN.md">🗺️ Plan</a> ·
 <a href="docs/sprints/">🏃 Sprints</a> ·
+<a href="docs/RELEASE_NOTES.md">📦 Release Notes</a> ·
 <a href="docs/README.md">📚 All docs</a>
 
 </div>
@@ -70,9 +72,39 @@ scripts/cargo.sh build --release -p greenroom
 
 The release binary is `target/release/greenroom.exe` (or `greenroom` on macOS/Linux). Copy it to any folder. The app creates `data/` beside it.
 
+### Package and checks
+
+```sh
+scripts/package.sh                 # portable ZIP for this OS + SHA-256 checksum in dist/
+scripts/security-check.sh          # static privacy and security checks
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/perf-check.ps1   # startup and memory budgets
+```
+
+### Local mock AI (dev only)
+
+You can try the app without a real provider:
+
+```sh
+scripts/cargo.sh run -p greenroom-mock-ai
+```
+
+In the app, pick provider **Local (localhost)** with base URL `http://127.0.0.1:8787/v1`, model `mock-coach`, and any API key. Use a key that contains `bad` or `invalid` to test the `bad_key` error. The mock server is a development tool and is not part of the app binary.
+
 ### Windows + GNU toolchain note
 
 The `x86_64-pc-windows-gnu` toolchain needs real MinGW `dlltool.exe` and `as.exe`. Put them and their DLLs in `tools/bin/` (see `scripts/setup-windows-gnu.sh` for the file list and MSYS2 packages). `scripts/cargo.sh` adds that folder to `PATH`. The `msvc` toolchain works without them.
+
+SQLCipher uses vendored OpenSSL, so the build also needs a C compiler and Perl. On this machine `scripts/cargo.sh` uses the portable MinGW-w64 GCC in `tools/gcc/` and the Perl modules in `tools/perl5/` when they exist (both folders are gitignored). Without them, install a C compiler and Perl, or use the `msvc` toolchain with a C compiler.
+
+### Optional local speech-to-text
+
+Local transcription uses `whisper-rs` behind the optional `whisper` Cargo feature. It needs `cmake` and `libclang`. The default build does not include it and shows a clear message when you try to transcribe. To include it:
+
+```sh
+scripts/cargo.sh build -p greenroom --features greenroom/whisper
+```
+
+Then set a Whisper model file path in Settings. The model file is not included; use a `ggml` Whisper model (about 75 MB for `tiny.en`, about 142 MB for `base.en`).
 
 ---
 
@@ -87,8 +119,9 @@ greenroom/
     ├── config.json      # settings
     ├── logs/app.log     # local log, rotates at 5 MB, secrets redacted
     ├── exports/         # exported prep packs and sessions
-    ├── secrets.enc      # encrypted API keys (Sprint 2)
-    └── greenroom.db     # encrypted history database (Sprint 3)
+    ├── secrets.enc      # encrypted API keys (Argon2id + AES-256-GCM)
+    ├── templates.json   # prompt templates (built-in and custom)
+    └── greenroom.db     # encrypted history database (SQLCipher)
 ```
 
 - No OS app-data folder.
@@ -104,8 +137,8 @@ greenroom/
 | --- | --- |
 | No tracking | Zero analytics, zero telemetry, zero crash reporting. |
 | Your key, your provider | Prompts go only to the AI provider you configure. |
-| Local data | History, stories, notes, and keys stay encrypted in `data/`. |
-| Consent | The app asks before microphone or screen capture (Sprint 6). |
+| Local data | History, stories, notes, and keys stay in `data/`. The API key file `secrets.enc` is encrypted with your passphrase. |
+| Consent | The app asks before microphone or screen capture. Audio is kept in memory and is never written to disk. |
 | Honest use | Visible window, clear terms, no hidden behavior. |
 
 ---
@@ -127,15 +160,17 @@ greenroom/
 | --- | --- | --- |
 | App shell, themes, opacity, always-on-top, saved window position | ✅ Done | 1 |
 | Settings, config, portable data folder, local logger | ✅ Done | 1 |
-| AI providers, streaming answers, key storage, prompt templates | 🔜 Next | 2 |
-| Sessions, hotkeys, encrypted history, notes panel | 📋 Planned | 3 |
-| Mock interviews, question bank, STAR stories | 📋 Planned | 4 |
-| Resume/JD input, coding coach, review, answer library | 📋 Planned | 5 |
-| Voice input, screen context with OCR and consent | 📋 Planned | 6 |
-| Offline mode, export, accessibility, themes, languages | 📋 Planned | 7 |
-| Hardening, packaging, release 1.0 | 📋 Planned | 8 |
+| AI providers, streaming answers, key storage, prompt templates | ✅ Done | 2 |
+| Sessions, hotkeys, encrypted history, notes panel | ✅ Done | 3 |
+| Mock interviews, question bank, STAR stories | ✅ Done | 4 |
+| Resume/JD input, coding coach, review, answer library | ✅ Done | 5 |
+| Voice input, screen context with consent | ✅ Done (see cuts) | 6 |
+| Offline mode, prep pack export, accessibility, themes, languages, speech feedback, usage stats | ✅ Done | 7 |
+| Hardening, packaging, docs, requirement audit, release 1.0 | ✅ Done (see release notes) | 8 |
 
 Full plan: **[docs/PLAN.md](docs/PLAN.md)** · Sprint details: **[docs/sprints/](docs/sprints/)**
+
+**Known issues and cuts (honest status):** local transcription is behind the optional `whisper` feature and was not built or tested here. Screen reading is included for Windows (UI Automation). macOS Accessibility, Linux AT-SPI2, the OCR fallback, and the Wayland portal are not included in this build and return clear messages. Code signing and macOS/Linux builds were not done here. See [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md), [docs/sprints/sprint-06.md](docs/sprints/sprint-06.md), and [docs/REQUIREMENTS_AUDIT.md](docs/REQUIREMENTS_AUDIT.md).
 
 ---
 
@@ -145,9 +180,12 @@ Full plan: **[docs/PLAN.md](docs/PLAN.md)** · Sprint details: **[docs/sprints/]
 | --- | --- |
 | Language | Rust |
 | Desktop UI | `eframe` / `egui` 0.38 — native, single process, no webview |
-| Storage (planned) | SQLCipher (encrypted SQLite) via `rusqlite` |
-| Crypto (planned) | Argon2id + AES-256-GCM |
-| Voice (planned) | Local Whisper via `whisper-rs` |
+| Storage | SQLCipher (encrypted SQLite) via `rusqlite` + `rusqlite_migration`, WAL mode |
+| Crypto | Argon2id + AES-256-GCM for `secrets.enc` |
+| HTTP client | `reqwest` (native-tls), `tokio`, SSE streaming |
+| Voice | `cpal` microphone capture; local Whisper via `whisper-rs` (optional `whisper` feature) |
+| Screen context | Windows UI Automation (`windows` crate) |
+| Global hotkeys | `global-hotkey` |
 | Offline (planned) | Local model via llama.cpp / localhost endpoint |
 | Tests | `cargo test`, `wiremock` |
 | CI | GitHub Actions on Windows, macOS, Linux |
@@ -158,12 +196,15 @@ Full plan: **[docs/PLAN.md](docs/PLAN.md)** · Sprint details: **[docs/sprints/]
 
 ```text
 greenroom/
-├── app/                  # desktop app: window, UI, settings, shell
-├── core/                 # core library: config, paths, logging, redaction
+├── app/                  # desktop app: window, wizard, Coach, Mock, STAR, Prep, Coding, Answers, History, Notes, Settings
+├── core/                 # core library: config, paths, logging, secrets, gateway, templates, tokens, db, session, hotkeys, export, question bank, mock, star, prep, coding, review, voice, screen, theme, net, speech, language
 │   └── src/
 ├── docs/                 # PRD, TRD, plan, sprint files
 ├── scripts/              # cargo wrapper and Windows GNU tool setup
+├── tools/mock-ai/        # dev-only local mock AI server (SSE)
 ├── tools/bin/            # MinGW dlltool + as for the GNU toolchain (local)
+├── tools/gcc/            # portable MinGW-w64 GCC for SQLCipher/OpenSSL (local, gitignored)
+├── tools/perl5/          # Perl modules for OpenSSL build (local, gitignored)
 ├── .github/workflows/    # CI
 ├── Cargo.toml            # workspace
 └── README.md
@@ -179,6 +220,11 @@ greenroom/
 | [docs/TRD.md](docs/TRD.md) | How we build it: stack, modules, data, security, platforms. |
 | [docs/PLAN.md](docs/PLAN.md) | When we build it: milestones, 8 sprints, risks, release criteria. |
 | [docs/sprints/](docs/sprints/) | Sprint-by-sprint tasks, deliverables, and demo scripts. |
+| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | How to use the app: pages, shortcuts, voice, screen, offline, export, troubleshooting. |
+| [docs/PRIVACY.md](docs/PRIVACY.md) | What stays local, what is sent, consent, and data controls. |
+| [docs/TERMS.md](docs/TERMS.md) | Terms of use and honest-use rules. |
+| [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md) | Release 1.0 highlights, known issues, and items for 1.1. |
+| [docs/REQUIREMENTS_AUDIT.md](docs/REQUIREMENTS_AUDIT.md) | FR and NFR audit table with evidence. |
 | [docs/README.md](docs/README.md) | Doc index and conventions. |
 
 ---
