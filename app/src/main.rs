@@ -1162,6 +1162,7 @@ impl App {
     }
 
     fn handle_hotkey(&mut self, ctx: &egui::Context, action: &str) {
+        self.logger.info(&format!("hotkey action={action}"));
         match action {
             "toggle_panel" => {
                 self.hidden = !self.hidden;
@@ -1788,13 +1789,7 @@ impl eframe::App for App {
 
         if !self.hotkey_thread_started {
             self.hotkey_thread_started = true;
-            let ctx2 = ctx.clone();
-            std::thread::spawn(move || {
-                let receiver = global_hotkey::GlobalHotKeyEvent::receiver();
-                while receiver.recv().is_ok() {
-                    ctx2.request_repaint();
-                }
-            });
+            crate::hotkeys::install_event_handler(ctx.clone());
         }
 
         // Track window placement so the next start restores it.

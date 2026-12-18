@@ -30,7 +30,7 @@
 - [x] All `Must` requirements pass with evidence.
 - [x] Performance budgets in TRD Section 9 pass on the test laptop.
 - [ ] Privacy test passes: no non-provider host contacted.
-- [ ] Crash and restart test passes with no data loss.
+- [x] Crash and restart test passes with no data loss.
 - [ ] Clean-machine install and run on Windows and macOS without a security warning block.
 - [ ] Portable ZIP runs from a USB drive.
 - [x] Wipe-all leaves no user data files behind.
@@ -65,3 +65,13 @@
 - Verified live on the desktop with the release exe: setup, unlock (passphrase), Home, Coach, Mock setup, STAR stories, Settings in dark and light themes, sidebar navigation, status chips, the Windows UI Automation tree, and Ctrl+V paste. Fixed sidebar overlap and status chip sizing found during these checks.
 - Checks: `scripts/cargo.sh fmt --all -- --check`, clippy with `-D warnings`, 144 core tests + 1 offline integration test.
 - Final build: `target/release/greenroom.exe` (17,507,328 bytes); `dist/greenroom-1.0.0-windows-x86_64.zip` (7,499,769 bytes), SHA-256 `2fee1f49494a118466e1c66df3a7cca53c22f1a6015d9d342bf1b13b4cbb9e9c` (see `dist/SHA256SUMS.txt`).
+
+## Final checks and hotkey fix (2026-12-18)
+
+- Provider list expanded to 33 presets with default URLs and models, native Anthropic Messages API, Azure OpenAI support, and local presets (Ollama, LM Studio, llama.cpp server, vLLM).
+- Fixed global hotkeys: the wake-up thread and the poll loop competed for the same `global-hotkey` event receiver, so shortcuts did not fire. One event handler now queues pressed keys and wakes the UI. Live check: Ctrl+Shift+Space hid and showed the window while Notepad had focus; `hotkey action=toggle_panel` is logged.
+- Live checks with the local mock server: Coach streaming, a full 3-question mock run with end report (fallback "not scored" because the mock reply is not in score format), Notepad screen capture with preview and attach, 20% opacity setting saved, crash/restart after `taskkill /F` with notes and sessions intact.
+- Static security check passed; `scripts/perf-check.ps1`: 343 ms cold start, 92.8 MB idle RSS.
+- Tests: 150 core tests + 1 offline flow integration test; `fmt`, clippy `-D warnings` pass.
+- Release build and package: `dist/greenroom-1.0.0-windows-x86_64.zip`, SHA-256 `3fcda2ec40050536c30236155e4f47a01b7787777f399b20fbd0f9ac8e9b3266` (see `dist/SHA256SUMS.txt`).
+- Still not done: code signing, macOS and Linux builds, clean-machine install, USB drive test, network packet capture, real microphone capture, Narrator/VoiceOver smoke test, `cargo audit` (not installed), moving or replacing the `v1.0.0` tag (it points at `fa2befa`), and live calls to real cloud providers.

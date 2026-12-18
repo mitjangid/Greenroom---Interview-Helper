@@ -1,10 +1,30 @@
 //! Global hotkey registration with global-hotkey. The pure parsing and
 //! conflict checks live in greenroom-core::hotkeys.
 
+use eframe::egui;
 use global_hotkey::hotkey::{Code, HotKey, Modifiers};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use greenroom_core::config::Hotkeys;
 use greenroom_core::hotkeys::{parse_hotkey, ParsedHotkey, HOTKEY_ACTIONS};
+use std::sync::Mutex;
+
+/// Pressed hotkey ids, filled by the global event handler. The handler wakes the
+/// UI thread with a repaint request, and the UI thread drains this queue.
+static PENDING: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+
+/// Install the global hotkey event handler. Call this once after the app context
+/// exists. The handler replaces the shared event receiver so that the UI thread
+/// and a wake-up thread do not compete for the same events.
+pub fn install_event_handler(ctx: egui::Context) {
+    GlobalHotKeyEvent::set_event_handler(Some(move |event: GlobalHotKeyEvent| {
+        if event.state() == HotKeyState::Pressed {
+            if let Ok(mut pending) = PENDING.lock() {
+                pending.push(event.id());
+            }
+        }
+        ctx.request_repaint();
+    }));
+}
 
 pub struct HotkeyManager {
     manager: GlobalHotKeyManager,
@@ -63,15 +83,13 @@ impl HotkeyManager {
 
     /// Take the next pressed hotkey action, if any.
     pub fn poll(&self) -> Option<&'static str> {
-        let receiver = GlobalHotKeyEvent::receiver();
+        let ids: Vec<u32> = PENDING
+            .lock()
+            .map(|mut pending| pending.drain(..).collect())
+            .unwrap_or_default();
         let mut found = None;
-        while let Ok(event) = receiver.try_recv() {
-            if event.state() != HotKeyState::Pressed {
-                continue;
-            }
-            if let Some((_, action, _)) =
-                self.registered.iter().find(|(id, _, _)| *id == event.id())
-            {
+        for id in ids {
+            if let Some((_, action, _)) = self.registered.iter().find(|(rid, _, _)| *rid == id) {
                 found = Some(*action);
             }
         }

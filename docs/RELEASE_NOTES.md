@@ -46,6 +46,14 @@ GreenRoom is a portable desktop app for interview practice. This release include
 - **Tests**: new unit tests cover the provider table (unique ids, HTTPS for cloud, localhost for local), Anthropic SSE parsing and request format, Azure URL and auth, and config sanitizing for every preset. `scripts/cargo.sh test --workspace` passes (150 core tests and 1 integration test).
 - **Not verified**: live calls to the new providers were not made (no keys on the build machine). The Anthropic and Azure request paths were checked against local mock servers only.
 
+## Final checks and hotkey fix (2026-12-18)
+
+- **Global hotkey fix**: the hotkey wake-up thread and the poll loop shared one event receiver, so global shortcuts (show/hide, push-to-talk, open settings, end answer) did not fire. The app now installs one event handler that wakes the UI and queues the pressed key. Live check: Ctrl+Shift+Space hid and showed the window while Notepad had focus. The app log records `hotkey action=<name>`.
+- **Live checks with the local mock server**: Coach streamed a full answer through the real HTTP path; a 3-question mock interview ran to the end report; the mock reply is not in score format, so answers showed the fallback "not scored" note. Screen context captured Notepad text, showed the preview with token count and injection guard, and attached it to the next question. Window opacity was set to 20% and saved; the UI stayed responsive. Notes and sessions survived a forced kill (`taskkill /F`), relaunch, and unlock.
+- **Static check**: `scripts/security-check.sh` passed (no OS app-data APIs, no telemetry hosts, no hidden-window calls). Startup was 343 ms and idle memory 92.8 MB.
+- **Not done**: live calls to real cloud providers (no keys on this machine), real microphone capture, Narrator/VoiceOver smoke test, clean-machine install, USB drive test, network packet capture, `cargo audit` (tool not installed), code signing, macOS and Linux builds. The `v1.0.0` tag still points at the earlier release commit (`fa2befa`).
+- **Build**: `target/release/greenroom.exe`; the ZIP SHA-256 is in `dist/SHA256SUMS.txt`.
+
 ## Known issues and cuts
 
 - **Local transcription** is behind the optional `whisper` Cargo feature. It needs `cmake` and `libclang`. It was not built or tested for this release. The default build shows a clear message.
@@ -53,7 +61,7 @@ GreenRoom is a portable desktop app for interview practice. This release include
 - **Code signing** (Windows Authenticode, macOS Developer ID and notarization) is not done. The Windows build is unsigned.
 - **macOS and Linux builds** were not built or tested on this machine. Only the Windows GNU build was verified.
 - **Earlier UI check (2026-12-17)**: framebuffer screenshots of all pages found and fixed a clipped layout, missing glyphs, transparent dialog windows, the missing review average score, an old session left open on a new session, and misplaced notes. The current window and layout are described in "UI refresh and fixes" above.
-- **Manual checks not done**: global hotkeys with another app focused, real microphone capture, live screen capture, Narrator/VoiceOver smoke test, clean-machine install, USB drive test, network packet capture, crash/restart test.
+- **Manual checks not done**: real microphone capture, Narrator/VoiceOver smoke test, clean-machine install, USB drive test, network packet capture, live calls to real cloud providers.
 - **Dependency audit**: `cargo-audit` is not installed on the build machine, so the audit was not run.
 - **RTL text shaping**: egui does not shape bidirectional text. RTL answers align right to left, but mixed-direction text may not render in perfect visual order.
 
