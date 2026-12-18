@@ -1,6 +1,6 @@
 # GreenRoom 1.0 — Requirement Audit
 
-Date: 2026-12-17
+Date: 2026-12-17, updated 2026-12-18 after the UI refresh and clipboard fix.
 Scope: PRD FR-01 to FR-28 and NFR-01 to NFR-11.
 
 Status values:
@@ -14,18 +14,18 @@ Status values:
 
 | ID | Requirement | Priority | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| FR-01 | Provider setup and config | Must | Pass (manual check pending) | `core/src/config.rs` tests; provider form in app; setup and Settings pages checked in framebuffer screenshots; `scripts/cargo.sh test --workspace` |
+| FR-01 | Provider setup and config | Must | Pass | `core/src/config.rs` tests; provider form in app; setup and Settings pages checked in the live release window (dark and light); Ctrl+V paste into fields tested live; `scripts/cargo.sh test --workspace` |
 | FR-02 | Streaming answers | Must | Pass | `core/src/gateway.rs` SSE and streaming tests with `wiremock` |
 | FR-03 | Prompt templates | Must | Pass | `core/src/templates.rs` tests; Templates page |
 | FR-04 | Session lifecycle | Must | Pass | `core/src/session.rs` FSM tests; autosave per message in `db.rs` tests |
-| FR-05 | Transparent overlay | Must | Pass (manual check pending) | Frameless transparent window, opacity 20–100%, always on top, hide/show, pause/resume in app; title bar and status row checked in screenshots |
+| FR-05 | Transparent overlay | Must | Pass (manual check pending) | Native decorated window with transparent fill, opacity 20–100% (100% default), always on top, hide/show, pause/resume in app; page header and sidebar status checked in the live release window. Lowest-opacity check not done. |
 | FR-06 | Global hotkeys | Must | Pass (manual check pending) | `core/src/hotkeys.rs` parse and conflict tests; `app/src/hotkeys.rs`; in-app fallback note |
 | FR-07 | Error handling | Must | Pass | `core/src/gateway.rs` error code tests; error help in Settings |
-| FR-08 | Settings | Must | Pass (manual check pending) | Settings page: provider, appearance, voice/screen, shortcuts, data controls, privacy notice; page checked in screenshot |
+| FR-08 | Settings | Must | Pass | Settings page: provider, appearance (dark/light switch tested live), voice/screen, shortcuts, data controls, privacy notice; page checked in the live release window |
 | FR-09 | Context trimming | Must | Pass | `core/src/tokens.rs` tests; trim note in Coach |
-| FR-10 | Mock interview mode | Must | Pass (manual check pending) | `core/src/mock_interview.rs` tests; Mock page checked in screenshot |
+| FR-10 | Mock interview mode | Must | Pass (manual check pending) | `core/src/mock_interview.rs` tests; Mock setup page checked in the live release window; full live mock run not done |
 | FR-11 | Question bank | Must | Pass | 185 seed questions; `question_bank.rs` filter tests; `db.rs` question tests |
-| FR-12 | STAR story builder | Must | Pass | `core/src/star.rs` tests; `db.rs` story tests; STAR page |
+| FR-12 | STAR story builder | Must | Pass | `core/src/star.rs` tests; `db.rs` story tests; STAR page checked in the live release window |
 | FR-13 | Resume and job description input | Should | Pass | `core/src/prep.rs` cap and parser tests; `db.rs` prep document tests; Prep page |
 | FR-14 | Answer library | Should | Pass | `db.rs` answer tests; Answers page |
 | FR-15 | Coding coach mode | Should | Pass | `core/src/coding.rs` hint level and review parser tests; Coding page |
@@ -54,7 +54,7 @@ Status values:
 | NFR-05 | AES-256 local data, encrypted keys, TLS | Pass | SQLCipher tests; Argon2id + AES-256-GCM secrets tests; log redaction tests; `native-tls` in `reqwest`. |
 | NFR-06 | 100% portable | Pass | `core/src/paths.rs` tests; read-only folder check (blocked `data` path exits with a clear message); wipe test; extracted ZIP (standard forward-slash entries) runs and creates `data/` beside the exe. |
 | NFR-07 | Windows, macOS, Linux | Partial | Windows GNU build verified. macOS and Linux builds were not built or tested here. |
-| NFR-08 | Accessibility | Pass (manual check pending) | Keyboard use, focus ring, labels, live region, F1 help sheet. Help sheet and all pages checked in framebuffer screenshots. Narrator/VoiceOver smoke test not done. |
+| NFR-08 | Accessibility | Pass (manual check pending) | Keyboard use, focus ring, labels, live region, F1 help sheet. Accessibility tree (AccessKit) is enabled and was read through Windows UI Automation in the live release window. Narrator/VoiceOver smoke test not done. |
 | NFR-09 | No data loss on crash | Pass (manual check pending) | Autosave per message tests; DB restart tests. Kill/restart test not done manually. |
 | NFR-10 | Unit and integration tests, CI on 3 OS | Pass (CI not run here) | 144 core tests + 1 offline flow integration test; gateway tests with `wiremock`; `.github/workflows/ci.yml`. |
 | NFR-11 | New user finishes setup and mock in under 10 minutes | Not tested | Needs a user test. |

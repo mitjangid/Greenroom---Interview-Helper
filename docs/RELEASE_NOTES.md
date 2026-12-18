@@ -26,13 +26,23 @@ GreenRoom is a portable desktop app for interview practice. This release include
 - **Local usage stats**: sessions, questions answered, stories saved; reset in data controls.
 - **Portable packaging**: `scripts/package.sh` builds a ZIP for the current OS with standard forward-slash entries and SHA-256 checksums.
 
+## UI refresh and fixes (2026-12-18)
+
+- **New window**: GreenRoom now uses a real native window frame with a title bar, resize borders, and window buttons. The content area is opaque by default (window opacity is 100% by default; the 20–100% setting still works).
+- **New layout**: a left sidebar groups pages into Practice, Prepare, and Library. Each page has a header, one clear primary action, and consistent cards and spacing. The window opens at 1160 × 760 and works down to 880 × 560 without overlap.
+- **Retuned themes**: dark, light, and high-contrast palettes were rebuilt for a calmer, professional look and still meet 4.5:1 contrast.
+- **Copy and paste fixed**: the window library was built without clipboard support, so Ctrl+V did nothing in text boxes. Clipboard, accessibility tree, and link features are now enabled. Ctrl+V paste was tested in the live release window.
+- **Smaller fixes**: status, network, and recording indicators are compact chips in the page header; error messages use the danger color; the sidebar navigation scrolls on short windows.
+- **Live check**: the release build was opened and checked on the desktop: setup, unlock, Home, Coach, Mock setup, STAR stories, Settings (dark and light themes), sidebar navigation, status chips, the Windows UI Automation tree, and Ctrl+V paste. Window screenshots confirmed the layout.
+- **Build**: `target/release/greenroom.exe` (17.5 MB); the ZIP SHA-256 is in `dist/SHA256SUMS.txt`.
+
 ## Known issues and cuts
 
 - **Local transcription** is behind the optional `whisper` Cargo feature. It needs `cmake` and `libclang`. It was not built or tested for this release. The default build shows a clear message.
 - **Screen reading** is included for Windows only. macOS Accessibility, Linux AT-SPI2, OCR fallback, and Wayland portal capture are not included and show clear messages.
 - **Code signing** (Windows Authenticode, macOS Developer ID and notarization) is not done. The Windows build is unsigned.
 - **macOS and Linux builds** were not built or tested on this machine. Only the Windows GNU build was verified.
-- **UI check**: all pages were rendered and checked with eframe framebuffer screenshots (Home, Coach, Mock, STAR, Questions, Prep, Coding, Answers, History, Notes, Settings, Templates, and the Help sheet). This check found and fixed: title bar overflow that clipped page content on the right, missing glyphs (`●`, `★`, `☆`, `✕`) replaced with supported characters, transparent Help and dialog windows now use a solid background, the review now saves the average answer score, starting a new session now closes the open one, coding hint errors and Coach save notes now show in the right card, and Prep save notes show at the top of the page. The live desktop window could not be viewed interactively in the remote session (the window presented white there, as did a bare eframe example); framebuffer screenshots confirm the UI renders correctly.
+- **Earlier UI check (2026-12-17)**: framebuffer screenshots of all pages found and fixed a clipped layout, missing glyphs, transparent dialog windows, the missing review average score, an old session left open on a new session, and misplaced notes. The current window and layout are described in "UI refresh and fixes" above.
 - **Manual checks not done**: global hotkeys with another app focused, real microphone capture, live screen capture, Narrator/VoiceOver smoke test, clean-machine install, USB drive test, network packet capture, crash/restart test.
 - **Dependency audit**: `cargo-audit` is not installed on the build machine, so the audit was not run.
 - **RTL text shaping**: egui does not shape bidirectional text. RTL answers align right to left, but mixed-direction text may not render in perfect visual order.

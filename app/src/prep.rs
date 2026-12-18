@@ -1,6 +1,6 @@
 //! Prep (resume and job description), coding coach, and answer library.
 
-use crate::{card, App, ConfirmAction, Page, Palette};
+use crate::{card, primary_button, App, ConfirmAction, Page, Palette};
 use eframe::egui::{self, RichText};
 use greenroom_core::coding::{self, CodeReview};
 use greenroom_core::db::Answer;
@@ -126,8 +126,6 @@ impl App {
     }
 
     pub(crate) fn prep_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, p: &Palette) {
-        ui.heading(RichText::new("Prep").color(p.text));
-        ui.add_space(2.0);
         ui.label(
             RichText::new("Paste your resume and the job description. They are saved locally in the app folder and can be cleared separately. Text is capped at 50,000 characters.")
                 .small()
@@ -262,10 +260,7 @@ impl App {
                 let has_text =
                     !self.prep.resume.trim().is_empty() || !self.prep.jd.trim().is_empty();
                 let can_generate = has_text && !self.prep.loading;
-                if ui
-                    .add_enabled(can_generate, egui::Button::new("Generate tailored prep"))
-                    .clicked()
-                {
+                if primary_button(ui, p, can_generate, "Generate tailored prep").clicked() {
                     if let Some(db) = self.db.as_ref() {
                         let _ = db.save_prep_document("resume", &self.prep.resume);
                         let _ = db.save_prep_document("job_description", &self.prep.jd);
@@ -316,9 +311,6 @@ impl App {
     }
 
     pub(crate) fn coding_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, p: &Palette) {
-        ui.heading(RichText::new("Coding coach").color(p.text));
-        ui.add_space(4.0);
-
         card(ui, p, "Language and problem", |ui| {
             ui.label(RichText::new("Programming language").color(p.muted));
             ui.add(
@@ -354,10 +346,7 @@ impl App {
             );
             ui.horizontal_wrapped(|ui| {
                 let can_ask = !self.coding.problem.trim().is_empty() && !self.coding.hint_loading;
-                if ui
-                    .add_enabled(can_ask, egui::Button::new("Get hint"))
-                    .clicked()
-                {
+                if primary_button(ui, p, can_ask, "Get hint").clicked() {
                     self.coding.hint_loading = true;
                     self.coding.hint_note = None;
                     self.coding.hint = None;
@@ -395,10 +384,7 @@ impl App {
             );
             ui.horizontal_wrapped(|ui| {
                 let can_review = !self.coding.code.trim().is_empty() && !self.coding.review_loading;
-                if ui
-                    .add_enabled(can_review, egui::Button::new("Review code"))
-                    .clicked()
-                {
+                if primary_button(ui, p, can_review, "Review code").clicked() {
                     self.coding.review_loading = true;
                     self.coding.note = None;
                     self.coding.review = None;
@@ -457,8 +443,6 @@ impl App {
     }
 
     pub(crate) fn answers_page(&mut self, ui: &mut egui::Ui, _ctx: &egui::Context, p: &Palette) {
-        ui.heading(RichText::new("Answer library").color(p.text));
-        ui.add_space(2.0);
         ui.label(
             RichText::new("Save strong answers, tag them, and insert a snippet into the Coach prompt box without sending it.")
                 .small()
@@ -478,7 +462,7 @@ impl App {
                     .desired_width(f32::INFINITY)
                     .hint_text("Tags (comma separated): conflict, teamwork"),
             );
-            if ui.button("Save answer").clicked() {
+            if primary_button(ui, p, true, "Save answer").clicked() {
                 let tags = star::parse_tags(&self.answers.new_tags);
                 if let Some(db) = self.db.as_ref() {
                     match db.save_answer(&self.answers.new_text, &tags, false, None) {

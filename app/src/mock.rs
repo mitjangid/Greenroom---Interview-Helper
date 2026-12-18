@@ -1,6 +1,6 @@
 //! Mock interview, STAR story builder, question bank, and review state.
 
-use crate::{card, App, ConfirmAction, Page, Palette};
+use crate::{card, primary_button, App, ConfirmAction, Page, Palette};
 use eframe::egui::{self, RichText};
 use greenroom_core::db::Story;
 use greenroom_core::mock_interview::{
@@ -446,9 +446,6 @@ impl App {
     }
 
     pub(crate) fn mock_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, p: &Palette) {
-        ui.heading(RichText::new("Mock interview").color(p.text));
-        ui.add_space(4.0);
-
         if self.mock.phase == MockPhase::Setup {
             card(ui, p, "Set up your mock interview", |ui| {
                 ui.label(RichText::new("Role").color(p.muted));
@@ -520,7 +517,7 @@ impl App {
                         }
                     });
                 ui.add_space(4.0);
-                if ui.button("Start mock interview").clicked() {
+                if primary_button(ui, p, true, "Start mock interview").clicked() {
                     self.start_mock(ctx);
                 }
                 if let Some(err) = &self.mock.error {
@@ -559,7 +556,7 @@ impl App {
                         ui.label(RichText::new(&report.raw).color(p.text));
                     }
                     ui.add_space(4.0);
-                    if ui.button("Start a new mock interview").clicked() {
+                    if primary_button(ui, p, true, "Start a new mock interview").clicked() {
                         self.mock = MockState {
                             attached_story: self.mock.attached_story.clone(),
                             ..Default::default()
@@ -656,10 +653,7 @@ impl App {
             );
             ui.horizontal_wrapped(|ui| {
                 let can_submit = !self.mock.loading && !self.mock.answer_input.trim().is_empty();
-                if ui
-                    .add_enabled(can_submit, egui::Button::new("Submit answer"))
-                    .clicked()
-                {
+                if primary_button(ui, p, can_submit, "Submit answer").clicked() {
                     self.submit_mock_answer(ctx);
                 }
                 ui.label(
@@ -695,15 +689,6 @@ impl App {
     // ---------- STAR builder and story library ----------
 
     pub(crate) fn star_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, p: &Palette) {
-        ui.heading(RichText::new("STAR stories").color(p.text));
-        ui.add_space(2.0);
-        ui.label(
-            RichText::new("Build a story one step at a time: Situation, Task, Action, Result. The final draft is 120 to 200 words in your answer language.")
-                .small()
-                .color(p.muted),
-        );
-        ui.add_space(6.0);
-
         card(ui, p, "Story builder", |ui| {
             let step = self.star.flow.step();
             ui.label(
@@ -752,10 +737,7 @@ impl App {
                 ui.add_space(4.0);
                 ui.horizontal_wrapped(|ui| {
                     let can_generate = self.star.answers.is_complete() && !self.star.loading;
-                    if ui
-                        .add_enabled(can_generate, egui::Button::new("Generate draft"))
-                        .clicked()
-                    {
+                    if primary_button(ui, p, can_generate, "Generate draft").clicked() {
                         self.star.loading = true;
                         self.star.note = None;
                         let messages = star::build_story_prompt(
@@ -805,10 +787,7 @@ impl App {
             );
             ui.horizontal_wrapped(|ui| {
                 let can_save = !self.star.draft.trim().is_empty();
-                if ui
-                    .add_enabled(can_save, egui::Button::new("Save story"))
-                    .clicked()
-                {
+                if primary_button(ui, p, can_save, "Save story").clicked() {
                     let tags = star::parse_tags(&self.star.tags);
                     let title = self.star.title.clone();
                     let answers = self.star.answers.clone();
@@ -944,9 +923,6 @@ impl App {
     // ---------- Question bank ----------
 
     pub(crate) fn questions_page(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        ui.heading(RichText::new("Question bank").color(p.text));
-        ui.add_space(4.0);
-
         card(ui, p, "Add a custom question", |ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut self.qb.new_text)

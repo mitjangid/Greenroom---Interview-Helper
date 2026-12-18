@@ -10,8 +10,8 @@ pub const MIN_FONT_SIZE: u32 = 12;
 pub const MAX_FONT_SIZE: u32 = 24;
 pub const MIN_OPACITY: f32 = 0.20;
 pub const MAX_OPACITY: f32 = 1.00;
-pub const MIN_WINDOW_WIDTH: f32 = 340.0;
-pub const MIN_WINDOW_HEIGHT: f32 = 280.0;
+pub const MIN_WINDOW_WIDTH: f32 = 880.0;
+pub const MIN_WINDOW_HEIGHT: f32 = 560.0;
 pub const MAX_WINDOW_SIZE: f32 = 4000.0;
 pub const MAX_CONTEXT_MIN: u32 = 512;
 pub const MAX_CONTEXT_MAX: u32 = 128_000;
@@ -52,8 +52,8 @@ impl Default for WindowState {
         Self {
             x: None,
             y: None,
-            width: 420.0,
-            height: 620.0,
+            width: 1160.0,
+            height: 760.0,
         }
     }
 }
@@ -103,7 +103,7 @@ impl Default for Config {
             ui_language: "en".into(),
             theme: "dark".into(),
             font_size_px: 15,
-            overlay_opacity: 0.92,
+            overlay_opacity: 1.0,
             always_on_top: true,
             auto_save_history: true,
             max_context_tokens: 4000,
@@ -152,7 +152,7 @@ impl Config {
         }
         self.font_size_px = self.font_size_px.clamp(MIN_FONT_SIZE, MAX_FONT_SIZE);
         if !self.overlay_opacity.is_finite() {
-            self.overlay_opacity = 0.92;
+            self.overlay_opacity = 1.0;
         }
         self.overlay_opacity = self.overlay_opacity.clamp(MIN_OPACITY, MAX_OPACITY);
         self.max_context_tokens = self
@@ -298,7 +298,7 @@ mod tests {
         };
         cfg.window.x = Some(120.0);
         cfg.window.y = Some(80.0);
-        cfg.window.width = 500.0;
+        cfg.window.width = 960.0;
         cfg.window.height = 700.0;
         cfg.save(&path).unwrap();
 

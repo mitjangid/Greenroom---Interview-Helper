@@ -13,7 +13,9 @@ mod prep;
 mod screen;
 mod voice;
 
-use eframe::egui::{self, Color32, FontId, RichText, Stroke};
+use eframe::egui::{
+    self, Align2, Color32, CornerRadius, FontId, Margin, RichText, Stroke, TextStyle,
+};
 use greenroom_core::config::{Hotkeys, MAX_FONT_SIZE, MIN_FONT_SIZE, THEMES};
 use greenroom_core::db::{self, Database, Note, SessionDetail, SessionSummary, UsageStats};
 use greenroom_core::export;
@@ -82,7 +84,7 @@ fn main() -> eframe::Result {
             greenroom_core::config::MIN_WINDOW_WIDTH,
             greenroom_core::config::MIN_WINDOW_HEIGHT,
         ])
-        .with_decorations(false)
+        .with_decorations(true)
         .with_transparent(true)
         .with_window_level(window_level(app.config.always_on_top));
     if let (Some(x), Some(y)) = (app.config.window.x, app.config.window.y) {
@@ -250,11 +252,87 @@ struct Palette {
     button_hover: Color32,
     active: Color32,
     input_bg: Color32,
+    surface: Color32,
+    surface_alt: Color32,
+    sidebar: Color32,
+    accent_soft: Color32,
+    on_accent: Color32,
+    success: Color32,
+    warning: Color32,
+    danger: Color32,
+    dark: bool,
+    alpha: u8,
+}
+
+impl Palette {
+    /// Return a copy where every color carries the window opacity alpha.
+    fn faded(mut self, alpha: u8) -> Self {
+        let fade = |c: Color32| Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), alpha);
+        self.text = fade(self.text);
+        self.muted = fade(self.muted);
+        self.accent = fade(self.accent);
+        self.border = fade(self.border);
+        self.button = fade(self.button);
+        self.button_hover = fade(self.button_hover);
+        self.active = fade(self.active);
+        self.input_bg = fade(self.input_bg);
+        self.surface = fade(self.surface);
+        self.surface_alt = fade(self.surface_alt);
+        self.sidebar = fade(self.sidebar);
+        self.accent_soft = fade(self.accent_soft);
+        self.on_accent = fade(self.on_accent);
+        self.success = fade(self.success);
+        self.warning = fade(self.warning);
+        self.danger = fade(self.danger);
+        self.alpha = alpha;
+        self
+    }
+
+    fn bg_color(&self) -> Color32 {
+        Color32::from_rgba_unmultiplied(self.bg[0], self.bg[1], self.bg[2], self.alpha)
+    }
 }
 
 fn palette(theme: &str) -> Palette {
     let core = theme_core::palette(theme);
     let color = |rgb: [u8; 3]| Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
+    let c = |r: u8, g: u8, b: u8| Color32::from_rgb(r, g, b);
+    let (surface, surface_alt, sidebar, accent_soft, on_accent, success, warning, danger, dark) =
+        match theme {
+            "light" => (
+                c(255, 255, 255),
+                c(239, 242, 248),
+                c(236, 240, 247),
+                c(219, 229, 252),
+                c(255, 255, 255),
+                c(22, 128, 72),
+                c(176, 110, 10),
+                c(190, 45, 55),
+                false,
+            ),
+            "high-contrast" => (
+                c(12, 12, 12),
+                c(20, 20, 20),
+                c(0, 0, 0),
+                c(70, 60, 0),
+                c(0, 0, 0),
+                c(0, 255, 120),
+                c(255, 220, 0),
+                c(255, 90, 90),
+                true,
+            ),
+            _ => (
+                c(22, 27, 37),
+                c(28, 34, 47),
+                c(17, 21, 29),
+                c(31, 45, 78),
+                c(11, 17, 30),
+                c(88, 200, 140),
+                c(236, 178, 74),
+                c(240, 105, 105),
+                true,
+            ),
+        };
     Palette {
         bg: core.bg,
         text: color(core.text),
@@ -265,6 +343,16 @@ fn palette(theme: &str) -> Palette {
         button_hover: color(core.button_hover),
         active: color(core.active),
         input_bg: color(core.input_bg),
+        surface,
+        surface_alt,
+        sidebar,
+        accent_soft,
+        on_accent,
+        success,
+        warning,
+        danger,
+        dark,
+        alpha: 255,
     }
 }
 
@@ -509,43 +597,66 @@ impl App {
 
     fn apply_style(&mut self, ctx: &egui::Context) {
         let p = palette(&self.config.theme);
-        let use_light = self.config.theme == "light";
+        let use_light = !p.dark;
         let mut visuals = if use_light {
             egui::Visuals::light()
         } else {
             egui::Visuals::dark()
         };
         let transparent = Color32::TRANSPARENT;
-        visuals.override_text_color = Some(p.text);
+        let radius = CornerRadius::same(8);
+        visuals.weak_text_color = Some(p.muted);
         visuals.panel_fill = transparent;
-        visuals.window_fill = Color32::from_rgb(p.bg[0], p.bg[1], p.bg[2]);
+        visuals.window_fill = p.surface;
         visuals.window_stroke = Stroke::new(1.0, p.border);
+        visuals.window_corner_radius = CornerRadius::same(12);
+        visuals.menu_corner_radius = CornerRadius::same(8);
+        visuals.window_shadow = egui::epaint::Shadow {
+            offset: [0, 8],
+            blur: 24,
+            spread: 0,
+            color: Color32::from_black_alpha(70),
+        };
+        visuals.popup_shadow = egui::epaint::Shadow {
+            offset: [0, 4],
+            blur: 14,
+            spread: 0,
+            color: Color32::from_black_alpha(60),
+        };
         visuals.extreme_bg_color = p.input_bg;
-        visuals.faint_bg_color = p.button;
+        visuals.text_edit_bg_color = Some(p.input_bg);
+        visuals.faint_bg_color = p.surface_alt;
         visuals.hyperlink_color = p.accent;
         visuals.selection.bg_fill = p.accent;
-        visuals.selection.stroke = Stroke::new(1.0, p.text);
-        visuals.widgets.noninteractive.bg_fill = p.button;
-        visuals.widgets.noninteractive.weak_bg_fill = p.button;
+        visuals.selection.stroke = Stroke::new(1.0, p.on_accent);
+        visuals.warn_fg_color = p.warning;
+        visuals.error_fg_color = p.danger;
+        visuals.widgets.noninteractive.bg_fill = p.surface;
+        visuals.widgets.noninteractive.weak_bg_fill = p.surface;
         visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, p.border);
         visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, p.text);
+        visuals.widgets.noninteractive.corner_radius = radius;
         visuals.widgets.inactive.bg_fill = p.button;
         visuals.widgets.inactive.weak_bg_fill = p.button;
         visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, p.border);
         visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, p.text);
+        visuals.widgets.inactive.corner_radius = radius;
         visuals.widgets.hovered.bg_fill = p.button_hover;
         visuals.widgets.hovered.weak_bg_fill = p.button_hover;
-        visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, p.accent);
+        visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, p.accent.gamma_multiply(0.75));
         visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, p.text);
+        visuals.widgets.hovered.corner_radius = radius;
         visuals.widgets.active.bg_fill = p.active;
         visuals.widgets.active.weak_bg_fill = p.active;
         // Focused widgets use the active visuals, so this is the visible focus ring.
         visuals.widgets.active.bg_stroke = Stroke::new(2.0, p.accent);
         visuals.widgets.active.fg_stroke = Stroke::new(1.0, p.text);
-        visuals.widgets.open.bg_fill = p.button_hover;
-        visuals.widgets.open.weak_bg_fill = p.button_hover;
+        visuals.widgets.active.corner_radius = radius;
+        visuals.widgets.open.bg_fill = p.surface_alt;
+        visuals.widgets.open.weak_bg_fill = p.surface_alt;
         visuals.widgets.open.bg_stroke = Stroke::new(1.0, p.border);
         visuals.widgets.open.fg_stroke = Stroke::new(1.0, p.text);
+        visuals.widgets.open.corner_radius = radius;
         let theme = if use_light {
             egui::Theme::Light
         } else {
@@ -557,19 +668,20 @@ impl App {
         let size = self.config.font_size_px as f32;
         ctx.all_styles_mut(|style| {
             style.text_styles = [
-                (egui::TextStyle::Heading, FontId::proportional(size + 6.0)),
-                (egui::TextStyle::Body, FontId::proportional(size)),
-                (egui::TextStyle::Button, FontId::proportional(size)),
+                (TextStyle::Heading, FontId::proportional(size + 10.0)),
+                (TextStyle::Body, FontId::proportional(size)),
+                (TextStyle::Button, FontId::proportional(size)),
                 (
-                    egui::TextStyle::Small,
-                    FontId::proportional((size - 2.0).max(10.0)),
+                    TextStyle::Small,
+                    FontId::proportional((size - 2.5).max(11.0)),
                 ),
-                (egui::TextStyle::Monospace, FontId::monospace(size)),
+                (TextStyle::Monospace, FontId::monospace(size)),
             ]
             .into();
-            style.spacing.item_spacing = egui::vec2(8.0, 8.0);
-            style.spacing.button_padding = egui::vec2(10.0, 5.0);
-            style.spacing.interact_size.y = 26.0;
+            style.spacing.item_spacing = egui::vec2(10.0, 8.0);
+            style.spacing.button_padding = egui::vec2(14.0, 7.0);
+            style.spacing.interact_size = egui::vec2(40.0, 34.0);
+            style.spacing.menu_margin = Margin::same(6);
         });
         self.style_dirty = false;
     }
@@ -1691,7 +1803,9 @@ impl eframe::App for App {
         }
 
         // Track window placement so the next start restores it.
-        if let Some(rect) = ctx.input(|i| i.viewport().outer_rect) {
+        let viewport_info = ctx.input(|i| i.viewport().clone());
+        if let (Some(outer), Some(inner)) = (viewport_info.outer_rect, viewport_info.inner_rect) {
+            let rect = egui::Rect::from_min_size(outer.min, inner.size());
             let changed = match self.last_rect {
                 Some(prev) => {
                     (prev.min.x - rect.min.x).abs() > 0.5
@@ -1768,68 +1882,99 @@ impl eframe::App for App {
             }
         }
 
-        let p = palette(&self.config.theme);
         let alpha = (self.config.overlay_opacity.clamp(0.2, 1.0) * 255.0).round() as u8;
-        let bg = Color32::from_rgba_unmultiplied(p.bg[0], p.bg[1], p.bg[2], alpha);
+        let p = palette(&self.config.theme).faded(alpha);
+        let bg = p.bg_color();
 
-        let frame = egui::Frame::NONE
-            .fill(bg)
-            .stroke(Stroke::new(1.0, p.border))
-            .corner_radius(14)
-            .inner_margin(egui::Margin::same(14));
-
-        egui::CentralPanel::default()
-            .frame(frame)
-            .show(root_ui, |ui| {
-                // Drag anywhere on the background moves the frameless window.
-                let bg_rect = ui.max_rect();
-                let drag = ui.interact(
-                    bg_rect,
-                    ui.scope_id().with("window_drag"),
-                    egui::Sense::click_and_drag(),
-                );
-                if drag.drag_started() {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                }
-
-                self.title_bar(ui, &ctx, &p);
-                ui.add_space(4.0);
-
-                match self.gate() {
-                    Gate::Setup => {
+        match self.gate() {
+            Gate::Setup | Gate::Unlock => {
+                egui::CentralPanel::default()
+                    .frame(
+                        egui::Frame::NONE
+                            .fill(bg)
+                            .inner_margin(Margin::symmetric(24, 20)),
+                    )
+                    .show(root_ui, |ui| {
                         egui::ScrollArea::vertical()
                             .auto_shrink([false, false])
-                            .show(ui, |ui| self.setup_page(ui, &ctx, &p));
-                    }
-                    Gate::Unlock => {
-                        egui::ScrollArea::vertical()
-                            .auto_shrink([false, false])
-                            .show(ui, |ui| self.unlock_page(ui, &ctx, &p));
-                    }
-                    Gate::Main => {
-                        self.nav_bar(ui, &p);
-                        ui.separator();
-                        ui.add_space(4.0);
+                            .show(ui, |ui| {
+                                let width = 620.0_f32.min(ui.available_width());
+                                let pad = ((ui.available_width() - width) * 0.5).max(0.0);
+                                ui.add_space(14.0);
+                                ui.horizontal(|ui| {
+                                    ui.add_space(pad);
+                                    ui.vertical(|ui| {
+                                        ui.set_width(width);
+                                        match self.gate() {
+                                            Gate::Setup => self.setup_page(ui, &ctx, &p),
+                                            _ => self.unlock_page(ui, &ctx, &p),
+                                        }
+                                        ui.add_space(24.0);
+                                    });
+                                });
+                            });
+                    });
+            }
+            Gate::Main => {
+                egui::Panel::left("app_sidebar")
+                    .exact_size(236.0)
+                    .resizable(false)
+                    .show_separator_line(false)
+                    .frame(egui::Frame::NONE.fill(p.sidebar).inner_margin(Margin {
+                        left: 14,
+                        right: 14,
+                        top: 18,
+                        bottom: 16,
+                    }))
+                    .show(root_ui, |ui| self.sidebar(ui, &p));
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::NONE.fill(bg).inner_margin(Margin {
+                        left: 28,
+                        right: 24,
+                        top: 18,
+                        bottom: 0,
+                    }))
+                    .show(root_ui, |ui| {
+                        self.page_header(ui, &ctx, &p);
+                        ui.add_space(12.0);
+                        let line_y = ui.cursor().top();
+                        let x_range = ui.max_rect().x_range();
+                        ui.painter()
+                            .hline(x_range, line_y, Stroke::new(1.0, p.border));
+                        ui.add_space(6.0);
                         let page = self.page;
                         egui::ScrollArea::vertical()
                             .auto_shrink([false, false])
-                            .show(ui, |ui| match page {
-                                Page::Home => self.home_page(ui, &p),
-                                Page::Coach => self.coach_page(ui, &ctx, &p),
-                                Page::Mock => self.mock_page(ui, &ctx, &p),
-                                Page::Star => self.star_page(ui, &ctx, &p),
-                                Page::Questions => self.questions_page(ui, &p),
-                                Page::Prep => self.prep_page(ui, &ctx, &p),
-                                Page::Coding => self.coding_page(ui, &ctx, &p),
-                                Page::Answers => self.answers_page(ui, &ctx, &p),
-                                Page::History => self.history_page(ui, &ctx, &p),
-                                Page::Notes => self.notes_page(ui, &ctx, &p),
-                                Page::Settings => self.settings_page(ui, &ctx, &p),
-                                Page::Templates => self.templates_page(ui, &p),
+                            .show(ui, |ui| {
+                                let avail = ui.available_width();
+                                let width = avail.min(1080.0);
+                                let pad = ((avail - width) * 0.5).max(0.0);
+                                ui.horizontal_top(|ui| {
+                                    ui.add_space(pad);
+                                    ui.vertical(|ui| {
+                                        ui.set_width(width);
+                                        ui.add_space(12.0);
+                                        match page {
+                                            Page::Home => self.home_page(ui, &p),
+                                            Page::Coach => self.coach_page(ui, &ctx, &p),
+                                            Page::Mock => self.mock_page(ui, &ctx, &p),
+                                            Page::Star => self.star_page(ui, &ctx, &p),
+                                            Page::Questions => self.questions_page(ui, &p),
+                                            Page::Prep => self.prep_page(ui, &ctx, &p),
+                                            Page::Coding => self.coding_page(ui, &ctx, &p),
+                                            Page::Answers => self.answers_page(ui, &ctx, &p),
+                                            Page::History => self.history_page(ui, &ctx, &p),
+                                            Page::Notes => self.notes_page(ui, &ctx, &p),
+                                            Page::Settings => self.settings_page(ui, &ctx, &p),
+                                            Page::Templates => self.templates_page(ui, &p),
+                                        }
+                                        ui.add_space(28.0);
+                                    });
+                                });
                             });
-                    }
-                }
-            });
+                    });
+            }
+        }
 
         self.confirm_dialogs(&ctx, &p);
         self.help_window(&ctx, &p);
@@ -1897,7 +2042,7 @@ impl App {
                     ui.label(RichText::new(body).color(p.text));
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
-                        if ui.button(ok_label).clicked() {
+                        if primary_button(ui, p, true, ok_label).clicked() {
                             decided = Some(true);
                         }
                         if ui.button("Cancel").clicked() {
@@ -2022,9 +2167,9 @@ impl App {
         egui::Window::new("Help")
             .collapsible(false)
             .resizable(true)
-            .default_width(380.0)
-            .max_width(380.0)
-            .max_height(520.0)
+            .default_width(440.0)
+            .max_width(480.0)
+            .max_height(560.0)
             .vscroll(true)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .open(&mut open)
@@ -2070,122 +2215,223 @@ impl App {
         }
     }
 
-    fn title_bar(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, p: &Palette) {
+    fn sidebar(&mut self, ui: &mut egui::Ui, p: &Palette) {
+        let small = small_size(ui);
         ui.horizontal(|ui| {
-            let btn_space = 96.0;
-            let drag_width = (ui.available_width() - btn_space).max(0.0);
-            let (rect, resp) =
-                ui.allocate_exact_size(egui::vec2(drag_width, 24.0), egui::Sense::click_and_drag());
-            if resp.drag_started() {
-                ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-            }
-            ui.painter().text(
-                rect.left_center() + egui::vec2(2.0, 0.0),
-                egui::Align2::LEFT_CENTER,
-                APP_NAME,
-                FontId::proportional(ui.style().text_styles[&egui::TextStyle::Button].size),
-                p.muted,
+            brand_logo(ui, p);
+            ui.add_space(2.0);
+            ui.vertical(|ui| {
+                ui.add_space(1.0);
+                let body = body_size(ui);
+                ui.label(
+                    RichText::new(APP_NAME)
+                        .strong()
+                        .size(body + 2.0)
+                        .color(p.text),
+                );
+                ui.label(
+                    RichText::new("Interview rehearsal")
+                        .size(small)
+                        .color(p.muted),
+                );
+            });
+        });
+        ui.add_space(16.0);
+        let nav_height = (ui.available_height() - 152.0).max(100.0);
+        let sections: [(&str, &[(Page, &str)]); 3] = [
+            (
+                "PRACTICE",
+                &[
+                    (Page::Home, "Home"),
+                    (Page::Coach, "Coach"),
+                    (Page::Mock, "Mock interview"),
+                    (Page::Star, "STAR stories"),
+                    (Page::Questions, "Question bank"),
+                ],
+            ),
+            (
+                "PREPARE",
+                &[
+                    (Page::Prep, "Prep"),
+                    (Page::Coding, "Coding coach"),
+                    (Page::Answers, "Answer library"),
+                ],
+            ),
+            (
+                "LIBRARY",
+                &[
+                    (Page::History, "History"),
+                    (Page::Notes, "Notes"),
+                    (Page::Templates, "Templates"),
+                ],
+            ),
+        ];
+        egui::ScrollArea::vertical()
+            .max_height(nav_height)
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.y = 2.0;
+                for (heading, items) in sections {
+                    ui.label(RichText::new(heading).size(small - 0.5).color(p.muted));
+                    ui.add_space(2.0);
+                    for (page, label) in items {
+                        let selected = self.page == *page;
+                        if nav_item(ui, p, label, selected).clicked() {
+                            if *page == Page::Templates {
+                                self.template_loaded_id.clear();
+                            }
+                            if *page == Page::History {
+                                self.refresh_history();
+                            }
+                            if *page == Page::Notes {
+                                self.reload_notes();
+                            }
+                            self.page = *page;
+                        }
+                    }
+                    ui.add_space(10.0);
+                }
+            });
+        ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
+            ui.label(
+                RichText::new(format!("Version {APP_VERSION} · Portable"))
+                    .size(small - 0.5)
+                    .color(p.muted),
             );
-            if ui.small_button("?").on_hover_text("Help (F1)").clicked() {
-                self.show_help = true;
-            }
-            if ui.small_button("—").on_hover_text("Minimize").clicked() {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-            }
-            if ui.small_button("×").on_hover_text("Close").clicked() {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            ui.add_space(8.0);
+            egui::Frame::NONE
+                .fill(p.surface)
+                .stroke(Stroke::new(1.0, p.border))
+                .corner_radius(10)
+                .inner_margin(Margin::same(11))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    let state = self.machine.state();
+                    let (label, col) = match state {
+                        SessionState::Idle => ("Idle", p.muted),
+                        SessionState::Active => ("Active", p.success),
+                        SessionState::Paused => ("Paused", p.warning),
+                        SessionState::Ended => ("Ended", p.muted),
+                    };
+                    ui.horizontal(|ui| {
+                        let (rect, _) =
+                            ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
+                        ui.painter().circle_filled(rect.center(), 4.0, col);
+                        ui.label(RichText::new(label).strong().color(p.text));
+                        if self.recording {
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    ui.label(
+                                        RichText::new("REC").size(small_size(ui)).color(p.danger),
+                                    );
+                                },
+                            );
+                        }
+                    });
+                    if self.machine.is_active() {
+                        ui.add_space(4.0);
+                        if secondary_small_button(ui, p, "Pause session").clicked() {
+                            self.pause_session();
+                            if self.mock.active {
+                                self.mock.timer.pause();
+                            }
+                        }
+                    } else if self.machine.is_paused() {
+                        ui.add_space(4.0);
+                        if secondary_small_button(ui, p, "Resume session").clicked() {
+                            self.resume_session();
+                        }
+                    }
+                });
+            ui.add_space(10.0);
+            let selected = self.page == Page::Settings;
+            if nav_item(ui, p, "Settings", selected).clicked() {
+                self.page = Page::Settings;
             }
         });
-        if self.gate() == Gate::Main {
-            ui.add_space(2.0);
-            ui.horizontal_wrapped(|ui| {
-                if !self.net_state.is_online() {
-                    let label = net_core::offline_label(
-                        &self.config.provider,
-                        false,
-                        self.config.local_model_path.is_some(),
-                    );
-                    ui.label(
-                        RichText::new(format!("• {label}"))
-                            .small()
-                            .color(Color32::from_rgb(230, 170, 60)),
-                    );
-                }
-                let state = self.machine.state();
-                let (label, color) = match state {
-                    SessionState::Idle => ("Idle", p.muted),
-                    SessionState::Active => ("Active", Color32::from_rgb(80, 190, 120)),
-                    SessionState::Paused => ("Paused", Color32::from_rgb(230, 170, 60)),
-                    SessionState::Ended => ("Ended", p.muted),
-                };
-                ui.label(RichText::new(format!("• {label}")).small().color(color));
-                if self.recording {
-                    ui.label(
-                        RichText::new("• Recording")
-                            .small()
-                            .color(Color32::from_rgb(230, 80, 80)),
-                    );
-                }
-                if self.machine.is_active() {
-                    if ui
-                        .small_button("Pause")
-                        .on_hover_text("Pause the session and cancel the current answer")
-                        .clicked()
-                    {
-                        self.pause_session();
-                    }
-                } else if self.machine.is_paused() && ui.small_button("Resume").clicked() {
-                    self.resume_session();
+    }
+
+    fn page_header(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, p: &Palette) {
+        let (title, subtitle) = page_meta(self.page);
+        let body = body_size(ui);
+        let small = small_size(ui);
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(
+                    RichText::new(title)
+                        .strong()
+                        .size(body + 10.0)
+                        .color(p.text),
+                );
+                ui.add_space(1.0);
+                ui.label(RichText::new(subtitle).size(small + 0.5).color(p.muted));
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                let btn_size = egui::vec2(0.0, 34.0);
+                if ui
+                    .add(
+                        egui::Button::new(RichText::new("?").size(body))
+                            .min_size(egui::vec2(34.0, 34.0)),
+                    )
+                    .on_hover_text("Help (F1)")
+                    .clicked()
+                {
+                    self.show_help = true;
                 }
                 if ui
-                    .small_button("Hide")
+                    .add(
+                        egui::Button::new(RichText::new("Hide").size(small + 1.0))
+                            .min_size(btn_size),
+                    )
                     .on_hover_text("Hide the panel. Use the show/hide shortcut to bring it back.")
                     .clicked()
                 {
                     self.hidden = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
                 }
-            });
-        }
-    }
-
-    fn nav_bar(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        ui.horizontal_wrapped(|ui| {
-            for (page, label) in [
-                (Page::Home, "Home"),
-                (Page::Coach, "Coach"),
-                (Page::Mock, "Mock"),
-                (Page::Star, "STAR"),
-                (Page::Questions, "Questions"),
-                (Page::Prep, "Prep"),
-                (Page::Coding, "Coding"),
-                (Page::Answers, "Answers"),
-                (Page::History, "History"),
-                (Page::Notes, "Notes"),
-                (Page::Templates, "Templates"),
-                (Page::Settings, "Settings"),
-            ] {
-                let selected = self.page == page;
-                let text = if selected {
-                    RichText::new(label).strong().color(p.text)
-                } else {
-                    RichText::new(label).color(p.text)
-                };
-                let button =
-                    egui::Button::new(text).fill(if selected { p.active } else { p.button });
-                if ui.add(button).clicked() {
-                    if page == Page::Templates {
-                        self.template_loaded_id.clear();
+                if self.machine.is_active() {
+                    if ui
+                        .add(
+                            egui::Button::new(RichText::new("Pause").size(small + 1.0))
+                                .min_size(btn_size),
+                        )
+                        .on_hover_text("Pause the session and cancel the current answer")
+                        .clicked()
+                    {
+                        self.pause_session();
                     }
-                    if page == Page::History {
-                        self.refresh_history();
-                    }
-                    if page == Page::Notes {
-                        self.reload_notes();
-                    }
-                    self.page = page;
+                } else if self.machine.is_paused()
+                    && ui
+                        .add(
+                            egui::Button::new(RichText::new("Resume").size(small + 1.0))
+                                .min_size(btn_size),
+                        )
+                        .clicked()
+                {
+                    self.resume_session();
                 }
-            }
+                if self.recording {
+                    chip(ui, p, "Recording", p.danger, p.danger);
+                }
+                let state = self.machine.state();
+                let (label, col) = match state {
+                    SessionState::Idle => ("Idle", p.muted),
+                    SessionState::Active => ("Active", p.success),
+                    SessionState::Paused => ("Paused", p.warning),
+                    SessionState::Ended => ("Ended", p.muted),
+                };
+                chip(ui, p, label, col, col);
+                if !self.net_state.is_online() {
+                    let label = net_core::offline_label(
+                        &self.config.provider,
+                        false,
+                        self.config.local_model_path.is_some(),
+                    );
+                    chip(ui, p, label, p.warning, p.warning);
+                }
+            });
         });
     }
 
@@ -2274,38 +2520,67 @@ impl App {
                     );
                 }
                 Err(msg) => {
-                    ui.label(RichText::new(msg).strong().color(p.accent));
+                    ui.label(RichText::new(msg).strong().color(p.danger));
                 }
             }
         }
         if let Some(err) = &self.form.error {
-            ui.label(RichText::new(err).color(p.accent));
+            ui.label(RichText::new(err).color(p.danger));
         }
         if let Some(note) = &self.form.saved_note {
             ui.label(RichText::new(note).color(p.muted));
         }
     }
 
-    fn setup_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, p: &Palette) {
-        ui.label(
-            RichText::new("Welcome to GreenRoom")
-                .small()
-                .color(p.accent),
-        );
-        ui.heading(RichText::new("Set up your AI coach").color(p.text));
-        ui.add_space(4.0);
+    fn gate_brand(&self, ui: &mut egui::Ui, p: &Palette) {
+        let body = body_size(ui);
+        let small = small_size(ui);
+        ui.vertical_centered(|ui| {
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                let offset = ((ui.available_width() - 150.0) * 0.5).max(0.0);
+                ui.add_space(offset);
+                brand_logo(ui, p);
+                ui.add_space(4.0);
+                ui.vertical(|ui| {
+                    ui.label(
+                        RichText::new(APP_NAME)
+                            .strong()
+                            .size(body + 4.0)
+                            .color(p.text),
+                    );
+                    ui.label(
+                        RichText::new("Interview rehearsal")
+                            .size(small)
+                            .color(p.muted),
+                    );
+                });
+            });
+        });
+    }
 
-        card(ui, p, "Privacy and portability", |ui| {
+    fn setup_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, p: &Palette) {
+        let body = body_size(ui);
+        let small = small_size(ui);
+        self.gate_brand(ui, p);
+        ui.add_space(18.0);
+        ui.vertical_centered(|ui| {
             ui.label(
-                RichText::new(
-                    "GreenRoom is a portable interview practice app for interview preparation and education. All data stays in the app folder. Your API key is encrypted with your passphrase and saved in data/secrets.enc. There is no account and no tracking. Your prompts go only to the provider you choose.",
-                )
-                .color(p.muted),
+                RichText::new("Set up your AI coach")
+                    .strong()
+                    .size(body + 12.0)
+                    .color(p.text),
+            );
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new("Connect one AI provider and protect your key with a passphrase. All data stays in the app folder.")
+                    .size(small + 1.0)
+                    .color(p.muted),
             );
         });
-        ui.add_space(8.0);
+        ui.add_space(18.0);
 
-        card(ui, p, "Provider", |ui| {
+        card(ui, p, "AI provider", |ui| {
             let existing_key = self.secrets.as_ref().map(|s| s.api_key.clone());
             self.provider_fields(ui, p, existing_key.as_deref());
             ui.add_space(4.0);
@@ -2320,13 +2595,13 @@ impl App {
             });
             self.provider_feedback(ui, p);
         });
-        ui.add_space(8.0);
 
         card(ui, p, "Passphrase for your key file", |ui| {
             ui.label(
                 RichText::new(format!(
                     "Use at least {MIN_PASSPHRASE_LEN} characters. You need this passphrase to unlock GreenRoom on the next start. It is never saved to disk and there is no recovery if you forget it."
                 ))
+                .size(small + 0.5)
                 .color(p.muted),
             );
             ui.add(
@@ -2342,25 +2617,54 @@ impl App {
                     .hint_text("Repeat passphrase"),
             );
         });
-        ui.add_space(8.0);
 
-        if ui.button("Finish setup").clicked() {
+        card(ui, p, "Privacy and portability", |ui| {
+            ui.label(
+                RichText::new(
+                    "GreenRoom is a portable interview practice app for interview preparation and education. All data stays in the app folder. Your API key is encrypted with your passphrase and saved in data/secrets.enc. There is no account and no tracking. Your prompts go only to the provider you choose.",
+                )
+                .size(small + 0.5)
+                .color(p.muted),
+            );
+        });
+
+        ui.add_space(2.0);
+        if primary_button(ui, p, true, "Finish setup").clicked() {
             self.finish_setup();
         }
 
         if let Some(warning) = &self.warning {
-            ui.add_space(6.0);
+            ui.add_space(8.0);
             ui.label(RichText::new(warning).small().color(p.muted));
         }
     }
 
     fn unlock_page(&mut self, ui: &mut egui::Ui, _ctx: &egui::Context, p: &Palette) {
-        ui.label(RichText::new("GreenRoom is locked").small().color(p.accent));
-        ui.heading(RichText::new("Unlock your saved keys").color(p.text));
-        ui.add_space(4.0);
+        let body = body_size(ui);
+        let small = small_size(ui);
+        self.gate_brand(ui, p);
+        ui.add_space(18.0);
+        ui.vertical_centered(|ui| {
+            ui.label(
+                RichText::new("Unlock your saved keys")
+                    .strong()
+                    .size(body + 12.0)
+                    .color(p.text),
+            );
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(
+                    "GreenRoom is locked. Type your passphrase to open it for this session.",
+                )
+                .size(small + 1.0)
+                .color(p.muted),
+            );
+        });
+        ui.add_space(18.0);
         card(ui, p, "Encrypted key file", |ui| {
             ui.label(
-                RichText::new("Your API key is encrypted in data/secrets.enc. Type your passphrase to unlock it for this session.")
+                RichText::new("Your API key is encrypted in data/secrets.enc. It is never saved to disk as plain text.")
+                    .size(small + 0.5)
                     .color(p.muted),
             );
             let resp = ui.add(
@@ -2370,45 +2674,69 @@ impl App {
                     .hint_text("Passphrase"),
             );
             let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if ui.button("Unlock").clicked() || enter {
+            ui.add_space(4.0);
+            if primary_button(ui, p, true, "Unlock").clicked() || enter {
                 self.try_unlock();
             }
             if let Some(err) = &self.unlock_error {
-                ui.label(RichText::new(err).color(p.accent));
+                ui.label(RichText::new(err).color(p.danger));
             }
         });
-        ui.add_space(8.0);
         ui.label(
             RichText::new("Forgot the passphrase? You can run setup again and save a new key.")
-                .small()
+                .size(small + 0.5)
                 .color(p.muted),
         );
+        ui.add_space(2.0);
         if ui.button("Start setup again").clicked() {
             self.start_setup_again();
         }
     }
 
     fn home_page(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        ui.label(
-            RichText::new("GreenRoom - Interview Rehearse App")
-                .small()
-                .color(p.accent),
-        );
-        ui.heading(RichText::new("Prepare with focus.").color(p.text));
-        ui.add_space(2.0);
-        ui.label(
-            RichText::new("Practice interviews, build STAR stories, and keep key points in view.")
-                .color(p.muted),
-        );
-        ui.add_space(10.0);
+        let body = body_size(ui);
+        let small = small_size(ui);
+        egui::Frame::NONE
+            .fill(p.surface)
+            .stroke(Stroke::new(1.0, p.border))
+            .corner_radius(12)
+            .inner_margin(Margin::same(22))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(
+                    RichText::new("Prepare with focus")
+                        .strong()
+                        .size(body + 11.0)
+                        .color(p.text),
+                );
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(
+                        "Practice interviews, build STAR stories, and keep key points in view.",
+                    )
+                    .size(small + 1.5)
+                    .color(p.muted),
+                );
+                ui.add_space(16.0);
+                ui.horizontal_wrapped(|ui| {
+                    if primary_button(ui, p, true, "Ask the coach").clicked() {
+                        self.page = Page::Coach;
+                    }
+                    if big_secondary_button(ui, p, "Start mock interview").clicked() {
+                        self.page = Page::Mock;
+                    }
+                    if big_secondary_button(ui, p, "Build a STAR story").clicked() {
+                        self.page = Page::Star;
+                    }
+                });
+            });
+        ui.add_space(14.0);
 
         if let Some(warning) = self.warning.clone() {
-            ui.label(RichText::new(warning).color(p.accent));
-            ui.add_space(6.0);
+            notice(ui, p, &warning, p.warning);
         }
         if let Some(err) = self.db_error.clone() {
-            ui.label(RichText::new(err).color(p.accent));
-            ui.add_space(6.0);
+            notice(ui, p, &err, p.danger);
         }
 
         let kind = ProviderKind::from_config(&self.config.provider);
@@ -2426,108 +2754,116 @@ impl App {
         } else {
             "Not needed for local"
         };
-        card(ui, p, "Status", |ui| {
-            row(ui, p, "Provider", kind.display_name());
-            row(ui, p, "Model", &self.config.model);
-            row(ui, p, "API key", key_state);
-            row(ui, p, "Answer language", &self.config.answer_language);
-            row(
-                ui,
-                p,
-                "Network",
-                net_core::offline_label(
-                    &self.config.provider,
-                    self.net_state.is_online(),
-                    self.config.local_model_path.is_some(),
-                ),
-            );
-            row(ui, p, "Mode", "Portable (all data in the app folder)");
-            row(
-                ui,
-                p,
-                "Data folder",
-                &self.paths.data_dir.display().to_string(),
-            );
-            let state = self.machine.state();
-            row(ui, p, "Session", state.as_str());
-            if let Some(note) = &self.session_note {
-                ui.label(RichText::new(note).small().color(p.muted));
-            }
+        ui.columns(2, |cols| {
+            card(&mut cols[0], p, "Status", |ui| {
+                row(ui, p, "Provider", kind.display_name());
+                row(ui, p, "Model", &self.config.model);
+                row(ui, p, "API key", key_state);
+                row(ui, p, "Answer language", &self.config.answer_language);
+                row(
+                    ui,
+                    p,
+                    "Network",
+                    net_core::offline_label(
+                        &self.config.provider,
+                        self.net_state.is_online(),
+                        self.config.local_model_path.is_some(),
+                    ),
+                );
+                row(ui, p, "Mode", "Portable (data stays in the app folder)");
+                row(
+                    ui,
+                    p,
+                    "Data folder",
+                    &self.paths.data_dir.display().to_string(),
+                );
+                row(ui, p, "Session", self.machine.state().as_str());
+                if let Some(note) = &self.session_note {
+                    ui.label(RichText::new(note).small().color(p.muted));
+                }
+            });
+            card(&mut cols[1], p, "Local usage", |ui| {
+                match &self.stats {
+                    Some(s) => {
+                        row(ui, p, "Sessions", &s.sessions.to_string());
+                        row(ui, p, "Questions answered", &s.questions.to_string());
+                        row(ui, p, "Stories saved", &s.stories.to_string());
+                    }
+                    None => {
+                        ui.label(
+                            RichText::new("Open the database to see local usage counts.")
+                                .size(small + 0.5)
+                                .color(p.muted),
+                        );
+                    }
+                }
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new(
+                        "Counts stay on this machine. Reset them in Settings > Data controls.",
+                    )
+                    .size(small)
+                    .color(p.muted),
+                );
+            });
         });
+        ui.add_space(6.0);
 
-        ui.add_space(8.0);
         card(ui, p, "Quick start", |ui| {
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Ask the coach").clicked() {
-                    self.page = Page::Coach;
-                }
-                if ui.button("Start mock interview").clicked() {
+                if quick_action(ui, p, "Start mock interview").clicked() {
                     self.page = Page::Mock;
                 }
-                if ui.button("Build a STAR story").clicked() {
+                if quick_action(ui, p, "Build a STAR story").clicked() {
                     self.page = Page::Star;
                 }
-                if ui.button("Open notes").clicked() {
+                if quick_action(ui, p, "Practice questions").clicked() {
+                    self.page = Page::Questions;
+                }
+                if quick_action(ui, p, "Prep for a role").clicked() {
+                    self.page = Page::Prep;
+                }
+                if quick_action(ui, p, "Coding coach").clicked() {
+                    self.page = Page::Coding;
+                }
+                if quick_action(ui, p, "Answer library").clicked() {
+                    self.page = Page::Answers;
+                }
+                if quick_action(ui, p, "Open notes").clicked() {
+                    self.reload_notes();
                     self.page = Page::Notes;
                 }
-                if ui.button("Session history").clicked() {
+                if quick_action(ui, p, "Session history").clicked() {
                     self.refresh_history();
                     self.page = Page::History;
                 }
-                if ui.button("Edit templates").clicked() {
+                if quick_action(ui, p, "Edit templates").clicked() {
                     self.template_loaded_id.clear();
                     self.page = Page::Templates;
                 }
-                if ui.button("Provider settings").clicked() {
+                if quick_action(ui, p, "Provider settings").clicked() {
                     self.page = Page::Settings;
                 }
-                if ui.button("Export prep pack").clicked() {
+                if quick_action(ui, p, "Export prep pack").clicked() {
                     self.export_prep_pack();
                 }
             });
             if let Some(note) = &self.data_note {
+                ui.add_space(4.0);
                 ui.label(RichText::new(note).small().color(p.muted));
             }
         });
 
-        ui.add_space(8.0);
-        card(ui, p, "Local usage", |ui| {
-            match &self.stats {
-                Some(s) => {
-                    row(ui, p, "Sessions", &s.sessions.to_string());
-                    row(ui, p, "Questions answered", &s.questions.to_string());
-                    row(ui, p, "Stories saved", &s.stories.to_string());
-                }
-                None => {
-                    ui.label(
-                        RichText::new("Open the database to see local usage counts.")
-                            .small()
-                            .color(p.muted),
-                    );
-                }
-            }
-            ui.label(
-                RichText::new(
-                    "Counts stay on this machine. Reset them in Settings > Data controls.",
-                )
-                .small()
-                .color(p.muted),
-            );
-        });
-
-        ui.add_space(8.0);
+        ui.add_space(4.0);
         ui.label(
             RichText::new("For interview preparation and education only. Local only. No account. No tracking.")
-                .small()
+                .size(small)
                 .color(p.muted),
         );
     }
 
     fn coach_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, p: &Palette) {
-        ui.heading(RichText::new("Coach").color(p.text));
-        ui.add_space(4.0);
-
-        card(ui, p, "Template", |ui| {
+        card(ui, p, "Mode and context", |ui| {
             let selected_name = self
                 .templates
                 .get(&self.coach_template)
@@ -2675,7 +3011,7 @@ impl App {
             );
             ui.horizontal_wrapped(|ui| {
                 let can_ask = !self.streaming && !self.coach_input.trim().is_empty();
-                if ui.add_enabled(can_ask, egui::Button::new("Ask")).clicked() {
+                if primary_button(ui, p, can_ask, "Ask").clicked() {
                     self.ask_question(ctx);
                 }
                 if self.streaming {
@@ -2746,40 +3082,54 @@ impl App {
         let rtl = lang_core::is_rtl(&self.config.answer_language);
         let last_index = messages.len().saturating_sub(1);
         for (idx, msg) in messages.iter().enumerate() {
-            let (who, body, color) = if msg.role == "assistant" {
-                ("Coach", msg.content.as_str(), p.text)
+            let is_user = msg.role != "assistant";
+            let (who, body) = if is_user {
+                ("You", msg.content.as_str())
             } else {
-                ("You", msg.content.as_str(), p.text)
+                ("Coach", msg.content.as_str())
             };
             if body.is_empty() {
                 continue;
             }
-            card(ui, p, who, |ui| {
-                let is_live = streaming && msg.role == "assistant" && idx == last_index;
-                let show = |ui: &mut egui::Ui| {
-                    let resp = ui.label(RichText::new(body).color(color));
-                    if is_live {
-                        resp.widget_info(|| {
-                            egui::WidgetInfo::labeled(
-                                egui::Role::Label,
-                                true,
-                                "Coach answer (streaming)",
-                            )
+            let is_live = streaming && !is_user && idx == last_index;
+            let (fill, bubble_stroke, who_color) = if is_user {
+                (p.accent_soft, Stroke::NONE, p.accent)
+            } else {
+                (p.surface, Stroke::new(1.0, p.border), p.muted)
+            };
+            egui::Frame::NONE
+                .fill(fill)
+                .stroke(bubble_stroke)
+                .corner_radius(10)
+                .inner_margin(Margin::same(14))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.label(RichText::new(who).size(small_size(ui)).color(who_color));
+                    ui.add_space(2.0);
+                    let show = |ui: &mut egui::Ui| {
+                        let resp = ui.label(RichText::new(body).color(p.text));
+                        if is_live {
+                            resp.widget_info(|| {
+                                egui::WidgetInfo::labeled(
+                                    egui::Role::Label,
+                                    true,
+                                    "Coach answer (streaming)",
+                                )
+                            });
+                            ui.ctx().accesskit_node_builder(resp.id, |node| {
+                                node.set_live(egui::accesskit::Live::Polite);
+                            });
+                        }
+                    };
+                    if !is_user && rtl {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                            show(ui);
                         });
-                        ui.ctx().accesskit_node_builder(resp.id, |node| {
-                            node.set_live(egui::accesskit::Live::Polite);
-                        });
-                    }
-                };
-                if msg.role == "assistant" && rtl {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
+                    } else {
                         show(ui);
-                    });
-                } else {
-                    show(ui);
-                }
-            });
-            ui.add_space(4.0);
+                    }
+                });
+            ui.add_space(8.0);
         }
 
         if let Some((code, message, action)) = self.last_error.clone() {
@@ -2790,7 +3140,7 @@ impl App {
                 ui.label(
                     RichText::new(format!("{code}: {message}"))
                         .strong()
-                        .color(p.accent),
+                        .color(p.danger),
                 );
                 if !action.is_empty() {
                     ui.label(RichText::new(action).color(p.muted));
@@ -2803,15 +3153,6 @@ impl App {
     }
 
     fn notes_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, p: &Palette) {
-        ui.heading(RichText::new("Notes").color(p.text));
-        ui.add_space(2.0);
-        ui.label(
-            RichText::new("Plain-text notes for the current session. Notes are saved as you add them and stay offline.")
-                .small()
-                .color(p.muted),
-        );
-        ui.add_space(6.0);
-
         card(ui, p, "Session", |ui| {
             let state = self.machine.state();
             row(ui, p, "State", state.as_str());
@@ -2852,7 +3193,7 @@ impl App {
             }
             let ctrl_enter = resp.has_focus()
                 && ui.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::Enter));
-            if ui.button("Add note").clicked() || ctrl_enter {
+            if primary_button(ui, p, true, "Add note").clicked() || ctrl_enter {
                 self.add_note();
             }
             ui.label(
@@ -2899,10 +3240,8 @@ impl App {
     }
 
     fn history_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, p: &Palette) {
-        ui.heading(RichText::new("History").color(p.text));
-        ui.add_space(4.0);
         if let Some(err) = self.db_error.clone() {
-            ui.label(RichText::new(err).color(p.accent));
+            ui.label(RichText::new(err).color(p.danger));
         }
         card(ui, p, "Sessions", |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -3205,8 +3544,6 @@ impl App {
     }
 
     fn templates_page(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        ui.heading(RichText::new("Templates").color(p.text));
-        ui.add_space(2.0);
         ui.label(
             RichText::new("Edit the prompts GreenRoom sends. Placeholders: {{role}}, {{answer_language}}, {{programming_language}}, {{session_notes}}, {{screen_text}}, {{resume}}, {{job_description}}.")
                 .small()
@@ -3272,7 +3609,7 @@ impl App {
                     .desired_width(f32::INFINITY),
             );
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Save").clicked() {
+                if primary_button(ui, p, true, "Save").clicked() {
                     let id = self.template_selected.clone();
                     if self.templates.update(&id, &self.template_name, &self.template_body) {
                         self.persist_templates();
@@ -3322,9 +3659,6 @@ impl App {
     }
 
     fn settings_page(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, p: &Palette) {
-        ui.heading(RichText::new("Settings").color(p.text));
-        ui.add_space(6.0);
-
         let mut changed = false;
 
         card(ui, p, "AI provider", |ui| {
@@ -3332,7 +3666,7 @@ impl App {
             self.provider_fields(ui, p, existing_key.as_deref());
             ui.add_space(4.0);
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Save provider").clicked() {
+                if primary_button(ui, p, true, "Save provider").clicked() {
                     self.save_provider();
                 }
                 let can_test = !self.form.testing;
@@ -3353,19 +3687,22 @@ impl App {
 
         card(ui, p, "Appearance", |ui| {
             ui.horizontal(|ui| {
-                ui.label("Theme");
-                egui::ComboBox::from_id_salt("theme_combo")
-                    .selected_text(self.config.theme.clone())
-                    .show_ui(ui, |ui| {
-                        for theme in THEMES {
-                            let resp = ui.selectable_value(
-                                &mut self.config.theme,
-                                theme.to_string(),
-                                theme,
-                            );
-                            changed |= resp.changed();
-                        }
-                    });
+                ui.label(RichText::new("Theme").color(p.muted));
+                ui.add_space(6.0);
+                for theme in THEMES {
+                    let label = match theme {
+                        "dark" => "Dark",
+                        "light" => "Light",
+                        _ => "High contrast",
+                    };
+                    if ui
+                        .selectable_label(self.config.theme == theme, label)
+                        .clicked()
+                    {
+                        self.config.theme = theme.to_string();
+                        changed = true;
+                    }
+                }
             });
             let resp = ui.add(
                 egui::Slider::new(&mut self.config.font_size_px, MIN_FONT_SIZE..=MAX_FONT_SIZE)
@@ -3376,7 +3713,7 @@ impl App {
             let resp = ui.add(
                 egui::Slider::new(&mut self.config.overlay_opacity, 0.20..=1.00)
                     .fixed_decimals(2)
-                    .text("Opacity"),
+                    .text("Window opacity"),
             );
             changed |= resp.changed();
 
@@ -3631,23 +3968,210 @@ impl App {
     }
 }
 
+fn body_size(ui: &egui::Ui) -> f32 {
+    ui.style()
+        .text_styles
+        .get(&TextStyle::Body)
+        .map(|f| f.size)
+        .unwrap_or(15.0)
+}
+
+fn small_size(ui: &egui::Ui) -> f32 {
+    ui.style()
+        .text_styles
+        .get(&TextStyle::Small)
+        .map(|f| f.size)
+        .unwrap_or(12.0)
+}
+
+fn page_meta(page: Page) -> (&'static str, &'static str) {
+    match page {
+        Page::Home => ("Home", "Your practice dashboard and quick actions"),
+        Page::Coach => ("Coach", "Ask a question or get feedback on your answer"),
+        Page::Mock => (
+            "Mock interview",
+            "Practice a full interview with scores and a report",
+        ),
+        Page::Star => (
+            "STAR stories",
+            "Build and save structured stories from your experience",
+        ),
+        Page::Questions => (
+            "Question bank",
+            "Browse, filter, and practice interview questions",
+        ),
+        Page::Prep => (
+            "Prep",
+            "Tailor your resume and the job description to a role",
+        ),
+        Page::Coding => (
+            "Coding coach",
+            "Get graded hints and a review for your solution",
+        ),
+        Page::Answers => ("Answer library", "Save, tag, and reuse your best answers"),
+        Page::History => ("History", "Review past sessions, scores, and exports"),
+        Page::Notes => ("Notes", "Keep quick notes for the current session"),
+        Page::Templates => ("Templates", "Edit the prompts GreenRoom sends to the model"),
+        Page::Settings => (
+            "Settings",
+            "Provider, appearance, shortcuts, data, and help",
+        ),
+    }
+}
+
+fn brand_logo(ui: &mut egui::Ui, p: &Palette) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(36.0, 36.0), egui::Sense::hover());
+    ui.painter().rect_filled(rect, 10.0, p.accent);
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        "G",
+        FontId::proportional(20.0),
+        p.on_accent,
+    );
+}
+
+fn nav_item(ui: &mut egui::Ui, p: &Palette, label: &str, selected: bool) -> egui::Response {
+    let width = ui.available_width();
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, 34.0), egui::Sense::click());
+    if ui.is_rect_visible(rect) {
+        let fill = if selected {
+            p.accent_soft
+        } else if resp.hovered() {
+            p.button
+        } else {
+            Color32::TRANSPARENT
+        };
+        ui.painter().rect_filled(rect, 8.0, fill);
+        if selected {
+            let bar = egui::Rect::from_min_size(
+                rect.min + egui::vec2(0.0, 8.0),
+                egui::vec2(3.0, rect.height() - 16.0),
+            );
+            ui.painter().rect_filled(bar, 2.0, p.accent);
+        }
+        let color = if selected { p.accent } else { p.text };
+        ui.painter().text(
+            rect.left_center() + egui::vec2(16.0, 0.0),
+            Align2::LEFT_CENTER,
+            label,
+            FontId::proportional(body_size(ui)),
+            color,
+        );
+    }
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
+    resp
+}
+
+fn chip(ui: &mut egui::Ui, p: &Palette, text: &str, dot: Color32, text_color: Color32) {
+    let font = FontId::proportional(small_size(ui));
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.to_string(), font, text_color);
+    let width = 10.0 + 7.0 + 6.0 + galley.size().x + 10.0;
+    let height = (galley.size().y + 10.0).max(28.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
+    if ui.is_rect_visible(rect) {
+        ui.painter().rect_filled(rect, 20.0, p.surface);
+        ui.painter().rect_stroke(
+            rect,
+            20.0,
+            Stroke::new(1.0, p.border),
+            egui::StrokeKind::Inside,
+        );
+        let cy = rect.center().y;
+        ui.painter()
+            .circle_filled(egui::pos2(rect.left() + 10.0 + 3.5, cy), 3.5, dot);
+        let text_pos = egui::pos2(rect.left() + 10.0 + 7.0 + 6.0, cy - galley.size().y * 0.5);
+        ui.painter().galley(text_pos, galley, text_color);
+    }
+}
+
+fn primary_button(ui: &mut egui::Ui, p: &Palette, enabled: bool, label: &str) -> egui::Response {
+    let fill = if enabled { p.accent } else { p.button };
+    let color = if enabled { p.on_accent } else { p.muted };
+    let stroke = if enabled {
+        Stroke::NONE
+    } else {
+        Stroke::new(1.0, p.border)
+    };
+    let button = egui::Button::new(RichText::new(label).color(color))
+        .fill(fill)
+        .stroke(stroke)
+        .corner_radius(8)
+        .min_size(egui::vec2(0.0, 36.0));
+    ui.add_enabled(enabled, button)
+}
+
+fn big_secondary_button(ui: &mut egui::Ui, _p: &Palette, label: &str) -> egui::Response {
+    ui.add(egui::Button::new(RichText::new(label)).min_size(egui::vec2(0.0, 36.0)))
+}
+
+fn quick_action(ui: &mut egui::Ui, _p: &Palette, label: &str) -> egui::Response {
+    ui.add(
+        egui::Button::new(RichText::new(label).size(body_size(ui)))
+            .min_size(egui::vec2(172.0, 34.0)),
+    )
+}
+
+fn secondary_small_button(ui: &mut egui::Ui, _p: &Palette, label: &str) -> egui::Response {
+    ui.add(
+        egui::Button::new(RichText::new(label).size(small_size(ui) + 0.5))
+            .min_size(egui::vec2(0.0, 28.0)),
+    )
+}
+
+fn notice(ui: &mut egui::Ui, p: &Palette, text: &str, color: Color32) {
+    egui::Frame::NONE
+        .fill(p.surface)
+        .stroke(Stroke::new(1.0, color))
+        .corner_radius(8)
+        .inner_margin(Margin::symmetric(12, 8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.label(RichText::new(text).size(small_size(ui) + 0.5).color(p.text));
+        });
+    ui.add_space(8.0);
+}
+
 fn card(ui: &mut egui::Ui, p: &Palette, title: &str, add_contents: impl FnOnce(&mut egui::Ui)) {
+    let body = body_size(ui);
     let frame = egui::Frame::NONE
-        .fill(Color32::from_rgba_unmultiplied(0, 0, 0, 0))
+        .fill(p.surface)
         .stroke(Stroke::new(1.0, p.border))
         .corner_radius(10)
-        .inner_margin(egui::Margin::same(10));
+        .inner_margin(Margin::same(16))
+        .outer_margin(Margin {
+            left: 0,
+            right: 0,
+            top: 0,
+            bottom: 6,
+        });
     frame.show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(title).strong().color(p.text));
-        ui.add_space(4.0);
+        if !title.is_empty() {
+            ui.label(RichText::new(title).strong().size(body + 0.5).color(p.text));
+            ui.add_space(8.0);
+        }
         add_contents(ui);
     });
 }
 
 fn row(ui: &mut egui::Ui, p: &Palette, label: &str, value: &str) {
-    ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(format!("{label}:")).color(p.muted));
-        ui.label(RichText::new(value).color(p.text));
+    let size = body_size(ui) - 1.0;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(134.0, size + 8.0), egui::Sense::hover());
+        ui.painter().text(
+            rect.left_center(),
+            Align2::LEFT_CENTER,
+            label,
+            FontId::proportional(size),
+            p.muted,
+        );
+        ui.add(egui::Label::new(RichText::new(value).size(size).color(p.text)).wrap());
     });
 }

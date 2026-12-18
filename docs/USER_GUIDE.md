@@ -7,11 +7,13 @@ GreenRoom is a portable desktop app for interview practice. It helps you rehears
 1. Put `greenroom.exe` (Windows) or `greenroom` (macOS/Linux) in any folder.
 2. Run it. The app creates a `data` folder beside the executable.
 3. On first start, pick a provider, enter your API key, and set a passphrase with at least 8 characters.
-4. Click **Save and finish setup**.
+4. Click **Finish setup**.
 
 The passphrase encrypts your API key and your local database. Keep it safe. GreenRoom cannot recover it.
 
 ## 2. Pages
+
+The app uses a normal Windows title bar. A left sidebar groups the pages into Practice, Prepare, and Library. The current session state is shown at the bottom of the sidebar and in the page header.
 
 | Page | What you can do |
 | --- | --- |
@@ -31,6 +33,7 @@ The passphrase encrypts your API key and your local database. Keep it safe. Gree
 ## 3. Keyboard and shortcuts
 
 - **Tab / Shift+Tab**: move between controls.
+- **Ctrl+V**: paste text or an API key into any text box. **Ctrl+C** / **Ctrl+X** also work.
 - **Enter / Space**: activate the focused button.
 - **Esc**: cancel the current answer (default shortcut).
 - **F1**: open or close the help sheet.
@@ -65,7 +68,7 @@ GreenRoom never reads its own window and skips password fields. Screen reading u
 
 ## 6. Offline use
 
-GreenRoom checks only the host of your configured provider. The title bar and Home page show **Online**, **Offline**, or **Offline — local model**.
+GreenRoom checks only the host of your configured provider. The page header and Home page show **Online**, **Offline**, or **Offline — local model**.
 
 - Without internet, notes, the question bank, STAR stories, templates, and history still work.
 - An answer request shows a clear offline message.
@@ -80,7 +83,7 @@ Export files are plain text Markdown and are not encrypted. They are written to 
 
 ## 8. Themes and text size
 
-Settings > Appearance has three themes: dark, light, and high-contrast. Font size is 12 to 24 px. The overlay follows the theme. Text contrast meets 4.5:1 or more in all themes.
+Settings > Appearance has three themes: dark, light, and high-contrast. Font size is 12 to 24 px. Window opacity is 20% to 100% (100% by default). Text contrast meets 4.5:1 or more in all themes.
 
 ## 9. Data controls
 

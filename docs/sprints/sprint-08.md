@@ -56,3 +56,11 @@
 - Final release build: `target/release/greenroom.exe` (16.0 MB), ZIP SHA-256 `f9a06ab8e943ee77cc5f8677259be35eb18d2f27a089a71de18f81fc6da61f8c` (rebuilt after the docs update; see `dist/SHA256SUMS.txt` for the current file).
 - Not done: code signing (no certificates), macOS and Linux builds, clean-machine install, USB drive test, network packet capture, manual crash/restart test, Narrator/VoiceOver smoke test, `cargo audit` (tool not installed).
 - Known issues and slipped Should items are listed in `docs/RELEASE_NOTES.md`.
+
+## UI refresh status notes (2026-12-18)
+
+- Rebuilt the window shell and visual design from scratch: native decorated window, opaque content area by default (opacity default 100%, 20–100% still available), left sidebar navigation (Practice / Prepare / Library), page headers, status chips, consistent cards and primary actions, default window 1160 × 760 with minimum 880 × 560, retuned dark, light, and high-contrast palettes.
+- Fixed clipboard paste: eframe now builds with the `clipboard`, `accesskit`, and `links` features. Before this, Ctrl+V did nothing in text boxes. Ctrl+V was verified in a live release window.
+- Verified live on the desktop with the release exe: setup, unlock (passphrase), Home, Coach, Mock setup, STAR stories, Settings in dark and light themes, sidebar navigation, status chips, the Windows UI Automation tree, and Ctrl+V paste. Fixed sidebar overlap and status chip sizing found during these checks.
+- Checks: `scripts/cargo.sh fmt --all -- --check`, clippy with `-D warnings`, 144 core tests + 1 offline integration test.
+- Final build: `target/release/greenroom.exe` (17,507,328 bytes); `dist/greenroom-1.0.0-windows-x86_64.zip` (7,499,769 bytes), SHA-256 `2fee1f49494a118466e1c66df3a7cca53c22f1a6015d9d342bf1b13b4cbb9e9c` (see `dist/SHA256SUMS.txt`).
