@@ -11,6 +11,16 @@ GreenRoom is a portable desktop app for interview practice. It helps you rehears
 
 The passphrase encrypts your API key and your local database. Keep it safe. GreenRoom cannot recover it.
 
+### Providers
+
+The Provider menu in setup and Settings has 33 presets. When you pick a preset, GreenRoom fills the base URL and a default model name. You can edit both fields.
+
+- **Cloud**: OpenRouter, OpenAI, Anthropic (Claude), Google Gemini, xAI (Grok), DeepSeek, Groq, Mistral AI, Perplexity, Together AI, Fireworks AI, Cohere, Cerebras, SambaNova, NVIDIA NIM, GitHub Models, Moonshot AI (Kimi), Zhipu AI (GLM), Alibaba Qwen (DashScope), MiniMax, SiliconFlow, Hyperbolic, Nebius AI Studio, Novita AI, Chutes, Requesty, Azure OpenAI, and Custom (OpenAI-compatible).
+- **Local**: Ollama, LM Studio, llama.cpp server, vLLM, and Local (localhost). Local presets do not need an API key and accept only `http://localhost` or `http://127.0.0.1`.
+- **Azure OpenAI**: replace `YOUR-RESOURCE` and `YOUR-DEPLOYMENT` in the base URL with your Azure values. The model field is your deployment name.
+- **Anthropic**: uses the native Messages API. Other cloud presets use the OpenAI-compatible chat completions API.
+- Cloud presets must use HTTPS. You need your own account and API key for each provider.
+
 ## 2. Pages
 
 The app uses a normal Windows title bar. A left sidebar groups the pages into Practice, Prepare, and Library. The current session state is shown at the bottom of the sidebar and in the page header.
@@ -72,7 +82,7 @@ GreenRoom checks only the host of your configured provider. The page header and 
 
 - Without internet, notes, the question bank, STAR stories, templates, and history still work.
 - An answer request shows a clear offline message.
-- To get answers offline, run a local OpenAI-compatible server (for example `llama.cpp` server), set the provider to **Local**, set the base URL (default `http://127.0.0.1:8787/v1`), and set the local model file path in Settings. GreenRoom does not start the server for you.
+- To get answers offline, run a local OpenAI-compatible server (for example Ollama, LM Studio, `llama.cpp` server, or vLLM), pick that preset in the Provider menu, and set the local model file path in Settings. The generic **Local** preset uses `http://127.0.0.1:8787/v1`. GreenRoom does not start the server for you.
 
 ## 7. Export
 

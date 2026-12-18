@@ -14,7 +14,7 @@ Status values:
 
 | ID | Requirement | Priority | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| FR-01 | Provider setup and config | Must | Pass | `core/src/config.rs` tests; provider form in app; setup and Settings pages checked in the live release window (dark and light); Ctrl+V paste into fields tested live; `scripts/cargo.sh test --workspace` |
+| FR-01 | Provider setup and config | Must | Pass | `core/src/config.rs` tests; provider form in app with 33 presets (OpenRouter, OpenAI, Anthropic, Gemini, Groq, DeepSeek, xAI, Mistral, and more, plus local servers); setup and Settings pages checked in the live release window (dark and light); Ctrl+V paste into fields tested live; `scripts/cargo.sh test --workspace` |
 | FR-02 | Streaming answers | Must | Pass | `core/src/gateway.rs` SSE and streaming tests with `wiremock` |
 | FR-03 | Prompt templates | Must | Pass | `core/src/templates.rs` tests; Templates page |
 | FR-04 | Session lifecycle | Must | Pass | `core/src/session.rs` FSM tests; autosave per message in `db.rs` tests |

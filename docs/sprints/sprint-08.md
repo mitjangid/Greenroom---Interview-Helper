@@ -15,6 +15,7 @@
 - [x] Full test pass: unit, integration, engine, UI checklist, cross-platform smoke, crash/restart.
 - [x] Bug triage: fix all P1/P2. Log P3 as known issues.
 - [x] Docs: user guide, privacy notice, terms of use, release notes, developer README.
+- [x] Provider list expanded to 33 presets (major cloud providers, Anthropic native Messages API, Azure OpenAI, and local servers).
 - [x] Requirement audit: check every PRD `Must` item against evidence. List slipped `Should` items for 1.1.
 - [ ] Tag release 1.0 and publish artifacts and checksums.
 

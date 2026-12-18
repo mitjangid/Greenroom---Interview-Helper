@@ -1,6 +1,6 @@
-//! AI gateway: OpenAI-compatible streaming chat completions.
-//! Works with OpenRouter, OpenAI-compatible providers, and local servers.
-//! HTTPS only, except HTTP on localhost for local models.
+//! AI gateway: streaming chat completions.
+//! Works with OpenAI-compatible providers, Anthropic (native Messages API),
+//! Azure OpenAI, and local servers. HTTPS only, except HTTP on localhost.
 
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -15,15 +15,19 @@ use zeroize::Zeroize;
 pub enum ProviderKind {
     OpenRouter,
     OpenAiCompatible,
+    Anthropic,
+    AzureOpenAi,
     Local,
 }
 
 impl ProviderKind {
     pub fn from_config(value: &str) -> Self {
         match value {
-            "openai-compatible" => Self::OpenAiCompatible,
-            "local" => Self::Local,
-            _ => Self::OpenRouter,
+            "openrouter" => Self::OpenRouter,
+            "anthropic" => Self::Anthropic,
+            "azure" => Self::AzureOpenAi,
+            "local" | "ollama" | "lmstudio" | "llamacpp" | "vllm" => Self::Local,
+            _ => Self::OpenAiCompatible,
         }
     }
 
@@ -31,6 +35,8 @@ impl ProviderKind {
         match self {
             Self::OpenRouter => "openrouter",
             Self::OpenAiCompatible => "openai-compatible",
+            Self::Anthropic => "anthropic",
+            Self::AzureOpenAi => "azure",
             Self::Local => "local",
         }
     }
@@ -39,6 +45,8 @@ impl ProviderKind {
         match self {
             Self::OpenRouter => "OpenRouter",
             Self::OpenAiCompatible => "OpenAI-compatible",
+            Self::Anthropic => "Anthropic (Claude)",
+            Self::AzureOpenAi => "Azure OpenAI",
             Self::Local => "Local (localhost)",
         }
     }
@@ -47,6 +55,10 @@ impl ProviderKind {
         match self {
             Self::OpenRouter => "https://openrouter.ai/api/v1",
             Self::OpenAiCompatible => "https://api.openai.com/v1",
+            Self::Anthropic => "https://api.anthropic.com",
+            Self::AzureOpenAi => {
+                "https://YOUR-RESOURCE.openai.azure.com/openai/deployments/YOUR-DEPLOYMENT"
+            }
             Self::Local => "http://127.0.0.1:8787/v1",
         }
     }
@@ -56,11 +68,277 @@ impl ProviderKind {
     }
 }
 
-pub const PROVIDER_OPTIONS: [(&str, &str); 3] = [
-    ("openrouter", "OpenRouter"),
-    ("openai-compatible", "OpenAI-compatible"),
-    ("local", "Local (localhost)"),
+/// One entry in the provider list. Each preset fills the base URL and a
+/// default model name in Settings. Most providers use the OpenAI-compatible
+/// chat completions API. Anthropic and Azure OpenAI use their own request
+/// format and auth header.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProviderPreset {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub base_url: &'static str,
+    pub default_model: &'static str,
+    pub requires_key: bool,
+    pub local: bool,
+}
+
+const fn remote(
+    id: &'static str,
+    name: &'static str,
+    base_url: &'static str,
+    default_model: &'static str,
+) -> ProviderPreset {
+    ProviderPreset {
+        id,
+        name,
+        base_url,
+        default_model,
+        requires_key: true,
+        local: false,
+    }
+}
+
+const fn local(
+    id: &'static str,
+    name: &'static str,
+    base_url: &'static str,
+    default_model: &'static str,
+) -> ProviderPreset {
+    ProviderPreset {
+        id,
+        name,
+        base_url,
+        default_model,
+        requires_key: false,
+        local: true,
+    }
+}
+
+pub const PROVIDERS: &[ProviderPreset] = &[
+    remote(
+        "openrouter",
+        "OpenRouter",
+        "https://openrouter.ai/api/v1",
+        "openai/gpt-4o-mini",
+    ),
+    remote(
+        "openai",
+        "OpenAI",
+        "https://api.openai.com/v1",
+        "gpt-4o-mini",
+    ),
+    remote(
+        "anthropic",
+        "Anthropic (Claude)",
+        "https://api.anthropic.com",
+        "claude-sonnet-4-5",
+    ),
+    remote(
+        "google",
+        "Google Gemini",
+        "https://generativelanguage.googleapis.com/v1beta/openai/",
+        "gemini-2.5-flash",
+    ),
+    remote("xai", "xAI (Grok)", "https://api.x.ai/v1", "grok-3-mini"),
+    remote(
+        "deepseek",
+        "DeepSeek",
+        "https://api.deepseek.com/v1",
+        "deepseek-chat",
+    ),
+    remote(
+        "groq",
+        "Groq",
+        "https://api.groq.com/openai/v1",
+        "llama-3.3-70b-versatile",
+    ),
+    remote(
+        "mistral",
+        "Mistral AI",
+        "https://api.mistral.ai/v1",
+        "mistral-small-latest",
+    ),
+    remote(
+        "perplexity",
+        "Perplexity",
+        "https://api.perplexity.ai",
+        "sonar",
+    ),
+    remote(
+        "together",
+        "Together AI",
+        "https://api.together.xyz/v1",
+        "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+    ),
+    remote(
+        "fireworks",
+        "Fireworks AI",
+        "https://api.fireworks.ai/inference/v1",
+        "accounts/fireworks/models/llama-v3p3-70b-instruct",
+    ),
+    remote(
+        "cohere",
+        "Cohere",
+        "https://api.cohere.ai/compatibility/v1",
+        "command-a-03-2025",
+    ),
+    remote(
+        "cerebras",
+        "Cerebras",
+        "https://api.cerebras.ai/v1",
+        "llama-3.3-70b",
+    ),
+    remote(
+        "sambanova",
+        "SambaNova",
+        "https://api.sambanova.ai/v1",
+        "Meta-Llama-3.3-70B-Instruct",
+    ),
+    remote(
+        "nvidia",
+        "NVIDIA NIM",
+        "https://integrate.api.nvidia.com/v1",
+        "meta/llama-3.3-70b-instruct",
+    ),
+    remote(
+        "github",
+        "GitHub Models",
+        "https://models.github.ai/inference",
+        "openai/gpt-4o-mini",
+    ),
+    remote(
+        "moonshot",
+        "Moonshot AI (Kimi)",
+        "https://api.moonshot.ai/v1",
+        "moonshot-v1-8k",
+    ),
+    remote(
+        "zhipu",
+        "Zhipu AI (GLM)",
+        "https://open.bigmodel.cn/api/paas/v4",
+        "glm-4-flash",
+    ),
+    remote(
+        "qwen",
+        "Alibaba Qwen (DashScope)",
+        "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+        "qwen-plus",
+    ),
+    remote(
+        "minimax",
+        "MiniMax",
+        "https://api.minimax.io/v1",
+        "MiniMax-Text-01",
+    ),
+    remote(
+        "siliconflow",
+        "SiliconFlow",
+        "https://api.siliconflow.cn/v1",
+        "Qwen/Qwen2.5-7B-Instruct",
+    ),
+    remote(
+        "hyperbolic",
+        "Hyperbolic",
+        "https://api.hyperbolic.xyz/v1",
+        "meta-llama/Llama-3.3-70B-Instruct",
+    ),
+    remote(
+        "nebius",
+        "Nebius AI Studio",
+        "https://api.studio.nebius.ai/v1",
+        "meta-llama/Llama-3.3-70B-Instruct",
+    ),
+    remote(
+        "novita",
+        "Novita AI",
+        "https://api.novita.ai/v3/openai",
+        "meta-llama/llama-3.3-70b-instruct",
+    ),
+    remote(
+        "chutes",
+        "Chutes",
+        "https://llm.chutes.ai/v1",
+        "deepseek-ai/DeepSeek-V3",
+    ),
+    remote(
+        "requesty",
+        "Requesty",
+        "https://router.requesty.ai/v1",
+        "openai/gpt-4o-mini",
+    ),
+    remote(
+        "azure",
+        "Azure OpenAI",
+        "https://YOUR-RESOURCE.openai.azure.com/openai/deployments/YOUR-DEPLOYMENT",
+        "gpt-4o-mini",
+    ),
+    remote(
+        "openai-compatible",
+        "Custom (OpenAI-compatible)",
+        "https://api.openai.com/v1",
+        "openai/gpt-4o-mini",
+    ),
+    local(
+        "ollama",
+        "Ollama (local)",
+        "http://127.0.0.1:11434/v1",
+        "llama3.2",
+    ),
+    local(
+        "lmstudio",
+        "LM Studio (local)",
+        "http://127.0.0.1:1234/v1",
+        "local-model",
+    ),
+    local(
+        "llamacpp",
+        "llama.cpp server (local)",
+        "http://127.0.0.1:8080/v1",
+        "local-model",
+    ),
+    local(
+        "vllm",
+        "vLLM (local)",
+        "http://127.0.0.1:8000/v1",
+        "local-model",
+    ),
+    local(
+        "local",
+        "Local (localhost)",
+        "http://127.0.0.1:8787/v1",
+        "local-model",
+    ),
 ];
+
+pub fn provider_preset(id: &str) -> Option<&'static ProviderPreset> {
+    PROVIDERS.iter().find(|p| p.id == id)
+}
+
+pub fn is_known_provider(id: &str) -> bool {
+    provider_preset(id).is_some()
+}
+
+pub fn provider_name(id: &str) -> &'static str {
+    provider_preset(id).map(|p| p.name).unwrap_or("OpenRouter")
+}
+
+pub fn provider_base_url(id: &str) -> &'static str {
+    provider_preset(id)
+        .map(|p| p.base_url)
+        .unwrap_or("https://openrouter.ai/api/v1")
+}
+
+pub fn provider_default_model(id: &str) -> &'static str {
+    provider_preset(id)
+        .map(|p| p.default_model)
+        .unwrap_or("openai/gpt-4o-mini")
+}
+
+pub fn is_local_provider(id: &str) -> bool {
+    provider_preset(id)
+        .map(|p| p.local)
+        .unwrap_or(id == "local")
+}
 
 /// Remote providers must use HTTPS. HTTP is allowed only for localhost.
 pub fn validate_base_url(_kind: ProviderKind, base_url: &str) -> Result<(), String> {
@@ -317,6 +595,41 @@ pub fn parse_sse_data(data: &str) -> SseItem {
             ..Default::default()
         };
     }
+    // Anthropic Messages API stream events.
+    if let Some(kind) = value.get("type").and_then(|t| t.as_str()) {
+        match kind {
+            "content_block_delta" => {
+                let text = value
+                    .pointer("/delta/text")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or("");
+                return SseItem {
+                    delta: if text.is_empty() {
+                        None
+                    } else {
+                        Some(text.to_string())
+                    },
+                    ..Default::default()
+                };
+            }
+            "message_delta" => {
+                return SseItem {
+                    finish_reason: value
+                        .pointer("/delta/stop_reason")
+                        .and_then(|x| x.as_str())
+                        .map(|s| s.to_string()),
+                    ..Default::default()
+                };
+            }
+            "message_stop" => {
+                return SseItem {
+                    done: true,
+                    ..Default::default()
+                };
+            }
+            _ => {}
+        }
+    }
     let Some(choice) = value.get("choices").and_then(|c| c.get(0)) else {
         return SseItem::default();
     };
@@ -389,6 +702,59 @@ fn endpoint_url(base_url: &str) -> String {
     } else {
         format!("{base}/chat/completions")
     }
+}
+
+fn anthropic_url(base_url: &str) -> String {
+    let base = base_url.trim().trim_end_matches('/');
+    if base.ends_with("/messages") {
+        base.to_string()
+    } else if base.ends_with("/v1") {
+        format!("{base}/messages")
+    } else {
+        format!("{base}/v1/messages")
+    }
+}
+
+fn azure_url(base_url: &str) -> String {
+    let base = base_url.trim().trim_end_matches('/');
+    let mut url = if base.ends_with("/chat/completions") {
+        base.to_string()
+    } else {
+        format!("{base}/chat/completions")
+    };
+    if !url.contains("api-version=") {
+        let sep = if url.contains('?') { '&' } else { '?' };
+        url.push(sep);
+        url.push_str("api-version=2024-10-21");
+    }
+    url
+}
+
+/// Build the Anthropic Messages API request body. System messages move to the
+/// top-level `system` field. `max_tokens` is required by Anthropic.
+fn anthropic_body(model: &str, messages: &[ChatMessage]) -> Value {
+    let mut system = String::new();
+    let mut chat: Vec<Value> = Vec::new();
+    for m in messages {
+        if m.role == "system" {
+            if !system.is_empty() {
+                system.push_str("\n\n");
+            }
+            system.push_str(&m.content);
+        } else {
+            chat.push(json!({"role": m.role, "content": m.content}));
+        }
+    }
+    let mut body = json!({
+        "model": model,
+        "max_tokens": 4096,
+        "stream": true,
+        "messages": chat,
+    });
+    if !system.is_empty() {
+        body["system"] = json!(system);
+    }
+    body
 }
 
 fn map_reqwest_error(err: &reqwest::Error) -> GatewayError {
@@ -477,12 +843,20 @@ impl Gateway {
                 "model name is empty",
             ));
         }
-        let url = endpoint_url(&cfg.base_url);
-        let body = json!({
-            "model": cfg.model.trim(),
-            "messages": messages,
-            "stream": true,
-        });
+        let url = match cfg.provider {
+            ProviderKind::Anthropic => anthropic_url(&cfg.base_url),
+            ProviderKind::AzureOpenAi => azure_url(&cfg.base_url),
+            _ => endpoint_url(&cfg.base_url),
+        };
+        let body = if cfg.provider == ProviderKind::Anthropic {
+            anthropic_body(cfg.model.trim(), messages)
+        } else {
+            json!({
+                "model": cfg.model.trim(),
+                "messages": messages,
+                "stream": true,
+            })
+        };
         let started = Instant::now();
         let mut attempt = 0u32;
 
@@ -509,7 +883,13 @@ impl Gateway {
                 .map(str::trim)
                 .filter(|k| !k.is_empty())
             {
-                request = request.bearer_auth(key);
+                request = match cfg.provider {
+                    ProviderKind::Anthropic => request
+                        .header("x-api-key", key)
+                        .header("anthropic-version", "2023-06-01"),
+                    ProviderKind::AzureOpenAi => request.header("api-key", key),
+                    _ => request.bearer_auth(key),
+                };
             }
 
             let send_result = tokio::select! {
@@ -666,7 +1046,7 @@ impl Gateway {
 mod tests {
     use super::*;
     use std::sync::atomic::AtomicUsize;
-    use wiremock::matchers::{method, path};
+    use wiremock::matchers::{header, method, path, query_param};
     use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
 
     const SSE_OK: &str = concat!(
@@ -674,6 +1054,13 @@ mod tests {
         "data: {\"choices\":[{\"delta\":{\"content\":\" world\"},\"finish_reason\":null}]}\n\n",
         "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n",
         "data: [DONE]\n\n"
+    );
+
+    const ANTHROPIC_SSE: &str = concat!(
+        "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_1\"}}\n\n",
+        "event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi\"}}\n\n",
+        "event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n",
+        "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
     );
 
     fn sse_template() -> ResponseTemplate {
@@ -998,5 +1385,155 @@ mod tests {
         let cancel = Arc::new(AtomicBool::new(false));
         let msg = Gateway::test_connection(&cfg, &cancel).await.unwrap();
         assert!(msg.starts_with("Connected."));
+    }
+
+    #[test]
+    fn provider_list_has_major_providers_and_valid_urls() {
+        assert!(PROVIDERS.len() >= 25);
+        let mut ids: Vec<&str> = PROVIDERS.iter().map(|p| p.id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), PROVIDERS.len());
+        for p in PROVIDERS {
+            assert!(!p.name.is_empty(), "{}", p.id);
+            assert!(!p.default_model.is_empty(), "{}", p.id);
+            assert!(
+                validate_base_url(ProviderKind::from_config(p.id), p.base_url).is_ok(),
+                "{}",
+                p.id
+            );
+            if p.local {
+                assert!(!p.requires_key, "{}", p.id);
+                assert!(
+                    p.base_url.starts_with("http://127.0.0.1")
+                        || p.base_url.starts_with("http://localhost"),
+                    "{}",
+                    p.id
+                );
+            } else {
+                assert!(p.requires_key, "{}", p.id);
+                assert!(p.base_url.starts_with("https://"), "{}", p.id);
+            }
+        }
+        for id in [
+            "openrouter",
+            "openai",
+            "anthropic",
+            "google",
+            "groq",
+            "mistral",
+            "deepseek",
+            "xai",
+            "together",
+            "fireworks",
+            "perplexity",
+            "cohere",
+            "cerebras",
+            "ollama",
+            "lmstudio",
+            "azure",
+        ] {
+            assert!(is_known_provider(id), "missing {id}");
+        }
+        assert_eq!(provider_name("groq"), "Groq");
+        assert_eq!(provider_base_url("deepseek"), "https://api.deepseek.com/v1");
+        assert!(is_local_provider("ollama"));
+        assert!(!is_local_provider("groq"));
+        assert_eq!(ProviderKind::from_config("ollama"), ProviderKind::Local);
+        assert_eq!(
+            ProviderKind::from_config("anthropic"),
+            ProviderKind::Anthropic
+        );
+        assert_eq!(
+            ProviderKind::from_config("azure"),
+            ProviderKind::AzureOpenAi
+        );
+    }
+
+    #[test]
+    fn anthropic_sse_events_parse() {
+        let mut parser = SseParser::new();
+        let mut items = parser.feed(ANTHROPIC_SSE);
+        items.extend(parser.finish());
+        let text: String = items.iter().filter_map(|i| i.delta.clone()).collect();
+        assert_eq!(text, "Hi");
+        assert!(items
+            .iter()
+            .any(|i| i.finish_reason.as_deref() == Some("end_turn")));
+        assert!(items.iter().any(|i| i.done));
+    }
+
+    #[test]
+    fn anthropic_body_splits_system_prompt() {
+        let body = anthropic_body(
+            "claude-test",
+            &[ChatMessage::system("sys"), ChatMessage::user("hi")],
+        );
+        assert_eq!(body["system"], "sys");
+        assert_eq!(body["messages"].as_array().unwrap().len(), 1);
+        assert_eq!(body["max_tokens"], 4096);
+        assert_eq!(body["stream"], true);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn anthropic_request_uses_messages_api_and_headers() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/messages"))
+            .and(header("x-api-key", "test-key"))
+            .and(header("anthropic-version", "2023-06-01"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .insert_header("content-type", "text/event-stream")
+                    .set_body_string(ANTHROPIC_SSE),
+            )
+            .mount(&server)
+            .await;
+        let cfg = GatewayConfig::new(
+            ProviderKind::Anthropic,
+            server.uri(),
+            "claude-test",
+            Some("test-key".into()),
+        )
+        .with_retry(0, Duration::from_millis(1));
+        let gateway = Gateway::new(&cfg).unwrap();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let result = gateway
+            .stream_chat(
+                &cfg,
+                &[ChatMessage::system("Be brief"), ChatMessage::user("hi")],
+                |_| {},
+                &cancel,
+            )
+            .await
+            .unwrap();
+        assert_eq!(result.content, "Hi");
+        assert_eq!(result.finish_reason.as_deref(), Some("end_turn"));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn azure_request_uses_api_key_header_and_api_version() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/openai/deployments/demo/chat/completions"))
+            .and(query_param("api-version", "2024-10-21"))
+            .and(header("api-key", "test-key"))
+            .respond_with(sse_template())
+            .mount(&server)
+            .await;
+        let cfg = GatewayConfig::new(
+            ProviderKind::AzureOpenAi,
+            format!("{}/openai/deployments/demo", server.uri()),
+            "demo",
+            Some("test-key".into()),
+        )
+        .with_retry(0, Duration::from_millis(1));
+        let gateway = Gateway::new(&cfg).unwrap();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let result = gateway
+            .stream_chat(&cfg, &[ChatMessage::user("hi")], |_| {}, &cancel)
+            .await
+            .unwrap();
+        assert_eq!(result.content, "Hello world");
     }
 }

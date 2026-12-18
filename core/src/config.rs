@@ -124,16 +124,12 @@ impl Config {
     /// Clamp every field to a valid range. Bad values become safe defaults.
     pub fn sanitize(&mut self) {
         self.schema_version = SCHEMA_VERSION;
-        if !["openrouter", "openai-compatible", "local"].contains(&self.provider.as_str()) {
+        if !crate::gateway::is_known_provider(&self.provider) {
             self.provider = "openrouter".into();
         }
         self.base_url = self.base_url.trim().to_string();
         if self.base_url.is_empty() {
-            self.base_url = match self.provider.as_str() {
-                "openai-compatible" => "https://api.openai.com/v1".into(),
-                "local" => "http://127.0.0.1:8787/v1".into(),
-                _ => "https://openrouter.ai/api/v1".into(),
-            };
+            self.base_url = crate::gateway::provider_base_url(&self.provider).into();
         }
         self.model = self.model.trim().to_string();
         if self.model.is_empty() {
@@ -325,6 +321,20 @@ mod tests {
         let (cfg, warning) = Config::load(&path);
         assert_eq!(cfg, Config::default());
         assert!(warning.is_some());
+    }
+
+    #[test]
+    fn sanitize_accepts_all_providers() {
+        for preset in crate::gateway::PROVIDERS {
+            let mut cfg = Config {
+                provider: preset.id.into(),
+                base_url: String::new(),
+                ..Default::default()
+            };
+            cfg.sanitize();
+            assert_eq!(cfg.provider, preset.id);
+            assert_eq!(cfg.base_url, preset.base_url);
+        }
     }
 
     #[test]

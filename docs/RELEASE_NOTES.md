@@ -36,6 +36,16 @@ GreenRoom is a portable desktop app for interview practice. This release include
 - **Live check**: the release build was opened and checked on the desktop: setup, unlock, Home, Coach, Mock setup, STAR stories, Settings (dark and light themes), sidebar navigation, status chips, the Windows UI Automation tree, and Ctrl+V paste. Window screenshots confirmed the layout.
 - **Build**: `target/release/greenroom.exe` (17.5 MB); the ZIP SHA-256 is in `dist/SHA256SUMS.txt`.
 
+## More providers (2026-12-18)
+
+- **Provider list**: the Provider menu in setup and Settings now has 33 presets. Each preset fills the base URL and a default model name. You can still edit both fields.
+- **Cloud providers**: OpenRouter, OpenAI, Anthropic (Claude), Google Gemini, xAI (Grok), DeepSeek, Groq, Mistral AI, Perplexity, Together AI, Fireworks AI, Cohere, Cerebras, SambaNova, NVIDIA NIM, GitHub Models, Moonshot AI (Kimi), Zhipu AI (GLM), Alibaba Qwen (DashScope), MiniMax, SiliconFlow, Hyperbolic, Nebius AI Studio, Novita AI, Chutes, Requesty, Azure OpenAI, and a custom OpenAI-compatible endpoint.
+- **Local servers**: Ollama, LM Studio, llama.cpp server, vLLM, and the generic Local preset. Local presets do not need an API key and accept only `http://localhost` or `http://127.0.0.1`.
+- **Anthropic and Azure OpenAI**: Anthropic uses the native Messages API (`x-api-key` and `anthropic-version` headers, system prompt in the `system` field). Azure OpenAI uses the `api-key` header and adds `api-version=2024-10-21` when the URL has no version. All other cloud presets use the OpenAI-compatible chat completions API with Bearer auth.
+- **Session history**: the session record now stores the exact provider id (for example `groq`), not a generic type.
+- **Tests**: new unit tests cover the provider table (unique ids, HTTPS for cloud, localhost for local), Anthropic SSE parsing and request format, Azure URL and auth, and config sanitizing for every preset. `scripts/cargo.sh test --workspace` passes (150 core tests and 1 integration test).
+- **Not verified**: live calls to the new providers were not made (no keys on the build machine). The Anthropic and Azure request paths were checked against local mock servers only.
+
 ## Known issues and cuts
 
 - **Local transcription** is behind the optional `whisper` Cargo feature. It needs `cmake` and `libclang`. It was not built or tested for this release. The default build shows a clear message.

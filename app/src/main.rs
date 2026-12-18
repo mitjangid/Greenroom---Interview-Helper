@@ -20,8 +20,8 @@ use greenroom_core::config::{Hotkeys, MAX_FONT_SIZE, MIN_FONT_SIZE, THEMES};
 use greenroom_core::db::{self, Database, Note, SessionDetail, SessionSummary, UsageStats};
 use greenroom_core::export;
 use greenroom_core::gateway::{
-    validate_base_url, ChatMessage, ErrorCode, Gateway, GatewayConfig, ProviderKind,
-    PROVIDER_OPTIONS,
+    provider_base_url, provider_default_model, provider_name, validate_base_url, ChatMessage,
+    ErrorCode, Gateway, GatewayConfig, ProviderKind, PROVIDERS,
 };
 use greenroom_core::hotkeys as hk;
 use greenroom_core::language as lang_core;
@@ -934,12 +934,7 @@ impl App {
             self.notes.clear();
         }
         let db = self.db.as_ref()?;
-        match db.create_session(
-            mode,
-            title,
-            ProviderKind::from_config(&self.config.provider).as_str(),
-            &self.config.model,
-        ) {
+        match db.create_session(mode, title, &self.config.provider, &self.config.model) {
             Ok(session) => {
                 let _ = self.machine.start();
                 self.current_session = Some(session.id.clone());
@@ -2439,16 +2434,16 @@ impl App {
         ui.label(RichText::new("Provider").color(p.muted));
         let mut new_provider = self.form.provider.clone();
         egui::ComboBox::from_id_salt("provider_combo")
-            .selected_text(ProviderKind::from_config(&new_provider).display_name())
+            .selected_text(provider_name(&new_provider))
             .show_ui(ui, |ui| {
-                for (value, label) in PROVIDER_OPTIONS {
-                    ui.selectable_value(&mut new_provider, value.to_string(), label);
+                for preset in PROVIDERS {
+                    ui.selectable_value(&mut new_provider, preset.id.to_string(), preset.name);
                 }
             });
         if new_provider != self.form.provider {
             self.form.provider = new_provider.clone();
-            let kind = ProviderKind::from_config(&new_provider);
-            self.form.base_url = kind.default_base_url().to_string();
+            self.form.base_url = provider_base_url(&new_provider).to_string();
+            self.form.model = provider_default_model(&new_provider).to_string();
             self.form.test_result = None;
         }
 
@@ -2456,14 +2451,21 @@ impl App {
         ui.add(
             egui::TextEdit::singleline(&mut self.form.base_url)
                 .desired_width(f32::INFINITY)
-                .hint_text("https://openrouter.ai/api/v1"),
+                .hint_text(provider_base_url(&self.form.provider)),
         );
+        if self.form.provider == "azure" {
+            ui.label(
+                RichText::new("Replace YOUR-RESOURCE and YOUR-DEPLOYMENT with your Azure values.")
+                    .small()
+                    .color(p.muted),
+            );
+        }
 
         ui.label(RichText::new("Model").color(p.muted));
         ui.add(
             egui::TextEdit::singleline(&mut self.form.model)
                 .desired_width(f32::INFINITY)
-                .hint_text("openai/gpt-4o-mini"),
+                .hint_text(provider_default_model(&self.form.provider)),
         );
 
         let kind = ProviderKind::from_config(&self.form.provider);
@@ -2756,7 +2758,7 @@ impl App {
         };
         ui.columns(2, |cols| {
             card(&mut cols[0], p, "Status", |ui| {
-                row(ui, p, "Provider", kind.display_name());
+                row(ui, p, "Provider", provider_name(&self.config.provider));
                 row(ui, p, "Model", &self.config.model);
                 row(ui, p, "API key", key_state);
                 row(ui, p, "Answer language", &self.config.answer_language);

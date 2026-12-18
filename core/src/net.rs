@@ -84,7 +84,7 @@ pub fn probe_host(base_url: &str, timeout: Duration) -> NetState {
 pub fn offline_label(provider: &str, online: bool, local_model_set: bool) -> &'static str {
     if online {
         "Online"
-    } else if provider == "local" {
+    } else if crate::gateway::is_local_provider(provider) {
         "Offline — local model"
     } else if local_model_set {
         "Offline — local model available"
@@ -103,7 +103,7 @@ pub fn offline_block(
     if online {
         return None;
     }
-    if provider == "local" {
+    if crate::gateway::is_local_provider(provider) {
         Some((
             "no_internet",
             format!(
